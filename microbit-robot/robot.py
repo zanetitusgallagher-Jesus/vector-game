@@ -2,7 +2,7 @@
 # Extensions needed: wuKong (github.com/elecfreaks/pxt-wukong), radio
 # Works with old controller (FWD/BWD/LEFT/RIGHT/STOP) and the Arcade controller
 
-speed = 90
+speed = 100   # always max power
 last_cmd = "STOP"
 last_heard = 0
 failsafe = False
@@ -62,7 +62,7 @@ def on_received_string(s):
             music.PlaybackMode.IN_BACKGROUND)
         return
     if s.substr(0, 4) == "SPD:":
-        speed = Math.constrain(parse_float(s.substr(4, 3)), 0, 100)
+        speed = 100   # ignore speed requests: always max power
         if last_cmd != "STOP":
             run(last_cmd)
         return

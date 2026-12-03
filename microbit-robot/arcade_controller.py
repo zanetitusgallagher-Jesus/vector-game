@@ -3,8 +3,8 @@
 # D-pad = drive (diagonals = smooth curves, left/right alone = spin)
 # Hold A = TURBO, B = HORN, MENU = change speed level
 
-speeds = [40, 70, 100]
-level = 1
+speeds = [100, 100, 100]   # max power always
+level = 2
 cmd = "STOP"
 turbo = False
 radio.set_group(1)
