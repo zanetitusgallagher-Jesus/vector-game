@@ -45,6 +45,14 @@ The tilt-rotor carries 12 troops and slings up to 2400 kg. It has no autorotatio
 - Extraction and CSAR: land (or hover low) within about 200 m of the squad or pilot and they board by themselves. Land or hover low at any friendly base to finish.
 - Shot down: press R on foot and the rescue helicopter lands next to you and picks you up.
 
+## Weapons, carriers and friendly aircraft
+
+- **Know what you're firing:** the weapon name and ammo sit under the crosshair, and a banner shows the full name when you switch: 7.62mm MINIGUN, 30mm CHAIN GUN, 70mm ROCKET POD, ATGM GUIDED MISSILES. The guns, rocket pods and missile rails are modelled on the aircraft.
+- **WEAPON CAM:** press **C** to cycle CHASE → COCKPIT → ORBIT → TARGETING → WEAPON CAM. Weapon cam sits right behind the gun or pod you have selected.
+- **Aircraft carriers:** CVN-71 RESOLUTE (home) and CVN-74 TIDEWATER (forward), each with escorts and deck AA guns. Land on the deck to rearm, repair and refuel.
+- **Friendly air wing:** HAWK gunships and VIPER jets launch from the carriers, fly cover, and hit enemy forces near battles on their own.
+- **Y = airstrike:** a VIPER bombs the point you are aiming at. 40-second cooldown. If the jet is shot down, another jet takes over the strike.
+
 ## Code map
 Everything lives in one module script, split into sections marked `§`:
 
