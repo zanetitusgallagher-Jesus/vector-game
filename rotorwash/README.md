@@ -30,6 +30,8 @@ URL options: `?seed=N` (world seed) and `?autostart=1` (skip the menu).
 | M / J / K / B / T / V | Map / contracts / hangar / FARP shop / squad marker / spot |
 
 ## Aircraft
+You start in the tilt-rotor with unlimited money (credits refill every frame and show as ∞).
+
 Six airframes:
 - Scout, Transport, **SAILFISH Tilt-Rotor** (starting aircraft)
 - Gunship (rep 2)
