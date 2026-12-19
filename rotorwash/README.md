@@ -69,6 +69,14 @@ The tilt-rotor carries 12 troops and slings up to 2400 kg. It has no autorotatio
 - **Hold B for boost.** Rocket boosters on every aircraft give a huge burst of speed. The meter at the bottom of the screen drains while you boost and refills once you let go. All helicopters also have higher top speeds.
 - **HUD:** a bank-angle arc, red brackets on enemy aircraft and amber brackets on AA, arrows at the screen edge for threats you can't see, and a target box (locked target or nearest threat) showing distance, speed and health.
 
+## Enemy air: dogfights
+
+- **SKORPION gunships** are Meridian attack helicopters that come hunting you from enemy territory. A warning tells you which direction they're coming from.
+- **DRAKE fighter jets** are Meridian jets that dogfight with cannon and heat-seeking missiles. They break hard when you get on their tail and drop flares when you fire at them. There are more of them when you're flying the VIPER.
+- **Your VIPER wingmen** launch from the carriers and engage them too.
+- **Air-to-air missiles (VIPER, key 2):** right-click to lock an aircraft, then fire. When a missile is fired at you, drop flares with **L** (or **F**).
+- Enemy aircraft show as red brackets, edge arrows, red icons on the map, and in the target box.
+
 ## Code map
 Everything lives in one module script, split into sections marked `§`:
 
