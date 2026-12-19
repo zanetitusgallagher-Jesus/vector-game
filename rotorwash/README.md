@@ -53,6 +53,17 @@ The tilt-rotor carries 12 troops and slings up to 2400 kg. It has no autorotatio
 - **Friendly air wing:** HAWK gunships and VIPER jets launch from the carriers, fly cover, and hit enemy forces near battles on their own.
 - **Y = airstrike:** a VIPER bombs the point you are aiming at. 40-second cooldown. If the jet is shot down, another jet takes over the strike.
 
+## Flying the VIPER jet
+
+- **U** puts you in the VIPER strike jet on the carrier deck. Press **U** again to go back to your helicopter (if you're in the air, you land on the carrier deck).
+- **Throttle:** Shift/E up, Ctrl/Q down. 100% is afterburner.
+- **Flying:** W/S pitch, A/D bank to turn. In sim mode A/D roll and Q/E is rudder.
+- **Catapult:** on the deck, push the throttle to full and the catapult fires you off the bow.
+- **Weapons:** 30mm cannon, ATGMs, a 70mm rocket pod and 500lb bombs. With bombs selected, the HUD shows a BOMB IMPACT circle.
+- **Carrier landing:** fly toward the bow at about 75 m/s, throttle around 30% (gear and flaps drop automatically below 300 m), and keep your sink rate under 7 m/s. Touch down on the back half of the deck and the arrestor wire stops you. Miss the wires and it's a bolter: go full throttle and go around. The HUD marks the DECK.
+- **Runways:** the jet can also land on flat ground. Set the throttle to 0 for brakes.
+- **Helicopters** land on the carrier deck too. Descend slowly and arcade mode flares the last few metres for you. Press R on the deck to rearm and refuel.
+
 ## Code map
 Everything lives in one module script, split into sections marked `§`:
 
