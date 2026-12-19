@@ -92,7 +92,7 @@ td:first-child{color:var(--haz)}
 <tr><td colspan=2 style="color:#fff">GENERAL</td></tr>
 <tr><td>LMB / Space</td><td>Fire weapon</td></tr><tr><td>1-4 / Wheel</td><td>Select weapon</td></tr>
 <tr><td>RMB</td><td>Lock target (missiles)</td></tr><tr><td>L / F</td><td>Flares (F = nacelles in the tilt-rotor)</td></tr>
-<tr><td>C</td><td>Cycle camera (chase / cockpit / orbit / targeting / WEAPON CAM — see your guns)</td></tr><tr><td>Y</td><td>Call an airstrike from carrier jets on your crosshair</td></tr><tr><td>Z</td><td>Zoom (targeting)</td></tr>
+<tr><td>C</td><td>Cycle camera (chase / cockpit / orbit / targeting / WEAPON CAM — see your guns)</td></tr><tr><td>Y</td><td>Call an airstrike from carrier jets on your crosshair</td></tr><tr><td>U</td><td>Jump into the VIPER jet on the carrier (U again = back to your helicopter)</td></tr><tr><td>Jet</td><td>Shift/Ctrl throttle (100% = afterburner) · W/S pitch · A/D bank · full throttle on deck = catapult · land on the back of the deck to catch the wire · throttle 0 = brakes</td></tr><tr><td>Z</td><td>Zoom (targeting)</td></tr>
 <tr><td>N</td><td>Sensor: normal/thermal/NV</td></tr><tr><td>V</td><td>Scout: spot (mark targets 60s)</td></tr>
 <tr><td>H</td><td>Sling hook attach / release</td></tr><tr><td>G</td><td>Load / unload troops</td></tr>
 <tr><td>T</td><td>Troop order (on map: set marker)</td></tr><tr><td>B</td><td>Buy FARP module (at base) </td></tr>
@@ -2239,6 +2239,7 @@ function skids(g, w, l, y, c) { for (const s of [-1, 1]) { cyl(g, 0.07, 0.07, l,
 function soldierFigure(par, c, x, y, z) { const f = new THREE.Group(); box(f, 0.45, 0.6, 0.3, c, 0, 0.9, 0); sph(f, 0.15, 0x7a5a40, 0, 1.35, 0); box(f, 0.35, 0.55, 0.3, 0x2a2a22, 0, 0.35, 0); f.position.set(x, y, z); par.add(f); return f; }
 function buildHeliModel(type, liv) {
   if (rwOK()) { const rm = rwHeliModel(type, liv); if (rm) return rm; }
+  if (type === 'jet') { const jg = buildJetModel(liv === 'M' ? 'M' : 'A'); return { group: jg, rotors: [], tail: null, turret: null, gunners: [], hardpoints: [new V3(-2.9, 1.15, 1.2), new V3(2.9, 1.15, 1.2)], hook: new V3(0, 0.4, 0), exhaust: new V3(0, 1.6, 7.4), cam: new V3(0, 1.3, -9.2), cockpit: new V3(0, 2.55, -4.4), glow: jg.userData.glow, jet: true }; }
   const L = LIVERY[liv], g = new THREE.Group(), m = { group: g, rotors: [], tail: null, turret: null, gunners: [], hardpoints: [], hook: new V3(0, -1.2, 0), exhaust: new V3(0, 1.4, 1.5) };
   if (type === 'scout') {
     sph(g, 1.1, 0, 0, 0.9, -1.1, 1, 1, 1.15, glassMat);
@@ -2590,7 +2591,8 @@ const HELI_DEFS = {
   transport: { name: 'MULE Transport', mass: 4800, thrust: 1.75, vmax: 66, agility: 0.85, armor: 0.95, fuel: 1100, burn: 2.6, payload: 3200, troops: 8, weapons: ['mg'], gunners: 2, hp: 420, cost: 0, washScale: 1.2, rad: 9 },
   heavy:   { name: 'ATLAS Heavy-Lift', mass: 10500, thrust: 1.75, vmax: 58, agility: 0.6, armor: 1.2, fuel: 2200, burn: 5, payload: 12000, troops: 12, weapons: [], hp: 700, cost: 60000, washScale: 1.6, rad: 14, rep: 3 },
   experimental: { name: 'WRAITH-X Experimental', mass: 3600, thrust: 2.0, vmax: 95, agility: 1.3, armor: 1.25, fuel: 900, burn: 2.6, payload: 1500, troops: 0, weapons: ['cannon', 'missiles'], hp: 480, cost: 120000, washScale: 1.0, rad: 7, stealth: 0.45, rep: 6 },
-  tiltrotor: { name: 'SAILFISH Tilt-Rotor', mass: 6200, thrust: 1.7, vmax: 70, planeVmax: 140, agility: 0.85, armor: 0.8, fuel: 1700, burn: 3, payload: 2400, troops: 12, weapons: ['mg', 'rockets'], gunners: 1, hp: 380, cost: 0, washScale: 1.1, rad: 8, tilt: true, R: 3.7 }
+  tiltrotor: { name: 'SAILFISH Tilt-Rotor', mass: 6200, thrust: 1.7, vmax: 70, planeVmax: 140, agility: 0.85, armor: 0.8, fuel: 1700, burn: 3, payload: 2400, troops: 12, weapons: ['mg', 'rockets'], gunners: 1, hp: 380, cost: 0, washScale: 1.1, rad: 8, tilt: true, R: 3.7 },
+  jet: { name: 'VIPER Strike Jet', mass: 9000, thrust: 1.15, vmax: 250, agility: 1.4, armor: 1.0, fuel: 3200, burn: 5, payload: 0, troops: 0, weapons: ['cannon', 'missiles', 'rockets', 'bombs'], hp: 460, cost: 0, washScale: 0, rad: 7, jet: true, stealth: 0.8 }
 };
 const _tv1 = new V3(), _tv2 = new V3(), _tv3 = new V3();
 const COMPS = ['engine', 'rotor', 'tail', 'fuel', 'weapons'];
@@ -2650,7 +2652,7 @@ class Heli {
     this.autorot = power === 0;
     const agl = this.pos.y - this.groundH;
     if (!this.autorot) { this.rpm = lerp(this.rpm, Math.min(1, 0.4 + power), dt * 0.8); }
-    else if (this.def.tilt) { this.rpm = Math.max(0, this.rpm - dt * (this.landed ? 0.3 : 0.12)); }
+    else if (this.def.tilt || this.def.jet) { this.rpm = Math.max(0, this.rpm - dt * (this.landed ? 0.3 : 0.12)); }
     else {
       const descent = Math.max(0, -this.vel.y), fwd = Math.hypot(this.vel.x, this.vel.z);
       this.rpm += (descent * 0.045 + fwd * 0.002 - this.collective * 0.55 - 0.04) * dt;
@@ -2659,7 +2661,8 @@ class Heli {
     }
     const rotorEff = this.comps.rotor > 0 ? 0.65 + 0.35 * this.comps.rotor / 100 : 0.35;
     this.rotorPower = this.rpm;
-    if (d.tilt) this.tiltFlight(dt, c, sim, m, W, rotorEff, agl);
+    if (d.jet) this.jetFlight(dt, c, sim, m, W, agl);
+    else if (d.tilt) this.tiltFlight(dt, c, sim, m, W, rotorEff, agl);
     else {
     // ---- attitude
     const ag = d.agility;
@@ -2697,7 +2700,7 @@ class Heli {
     if (!sim) {
       if (this.autorot) this.collective = clamp(0.12 + Math.max(0, c.lift) * 0.85, 0, 1);
       else {
-        const vsT = c.lift * 9 * Math.min(1.2, d.thrust / 1.6), need = (W + m * 2.2 * (vsT - this.vel.y)) / Math.max(0.35, up.y);
+        let vsT = c.lift * 9 * Math.min(1.2, d.thrust / 1.6); if (vsT < 0 && agl < 14) vsT = Math.max(vsT, -1.6 - agl * 0.5); const need = (W + m * 2.2 * (vsT - this.vel.y)) / Math.max(0.35, up.y);
         this.collective = clamp(need / Math.max(1, maxT), 0, 1);
       }
     } else { this.collective = clamp(this.collective + c.lift * dt * 0.55, 0, 1); }
@@ -2726,7 +2729,7 @@ class Heli {
     const col = Colliders.at(this.pos.x, this.pos.z);
     if (col && this.pos.y < col.top - 1.5) { const sp2 = this.vel.length(); if (sp2 > 8) this.damage(sp2 * 4, null, 'crash'); this.vel.multiplyScalar(-0.3); this.pos.copy(this.prevPos); }
     // rotor strike on terrain when banked hard near ground
-    if (agl < 3 && (Math.abs(this.roll) > 0.55 || Math.abs(this.pitch) > 0.6) && this.rpm > 0.5 && !this.overWater) { this.damage(60 * dt * 10, null, 'crash'); this.comps.rotor = Math.max(0, this.comps.rotor - 60 * dt); }
+    if (!d.jet && agl < 3 && (Math.abs(this.roll) > 0.55 || Math.abs(this.pitch) > 0.6) && this.rpm > 0.5 && !this.overWater) { this.damage(60 * dt * 10, null, 'crash'); this.comps.rotor = Math.max(0, this.comps.rotor - 60 * dt); }
     if (d.tilt && !this.dead) this.rotorStrike(dt);
     // smoke when damaged
     const dmg = 1 - this.hp / this.maxHp;
@@ -2734,6 +2737,7 @@ class Heli {
     while (this.smokeAcc > 1) { this.smokeAcc--; const e = _v2.copy(this.model.exhaust).applyQuaternion(this.q).add(this.pos); const dark = this.leak > 0.3 && dmg < 0.5 ? 0.45 : 0.12; FX.smoke.emit(e.x, e.y, e.z, this.vel.x * 0.2 + rnd(-1, 1), 1 + rnd(0, 1), this.vel.z * 0.2, 3, 1, 5, dark, dark, dark, 0.6, 0.5); if (this.comps.engine <= 0 && Math.random() < 0.4) FX.fire.emit(e.x, e.y, e.z, 0, 1, 0, 0.4, 1.4, -1, 1, 0.5, 0.15, 0.9); }
   }
   contact(dt) {
+    if (this.def.jet) return this.jetContact(dt);
     const vy = -this.vel.y, hs = Math.hypot(this.vel.x, this.vel.z), tilt = Math.max(Math.abs(this.pitch), Math.abs(this.roll));
     const slope = World.slope(this.pos.x, this.pos.z);
     this.pos.y = this.groundH;
@@ -2765,6 +2769,91 @@ class Heli {
       if (this.isPlayer) G.playerCrash(vy > 16 || hs > 32, vy > 16 || hs > 32 ? '' : 'CRASH LANDING — YOU CRAWL FROM THE WRECK');
       else this.explode();
     }
+  }
+  // §JET — fixed-wing strike jet. Shift/Ctrl throttle (100% = afterburner), W/S pitch, A/D bank.
+  // On a carrier deck: full throttle from a stop = catapult launch. Touch down on the aft deck = arrestor wire.
+  onCarrier() { for (const cv of Structures.carriers) if (Math.abs(this.pos.x - (cv.x - 4)) < 22 && Math.abs(this.pos.z - cv.z) < 125 && Math.abs(this.pos.y - 18) < 3) return cv; return null; }
+  jetFlight(dt, c, sim, m, W, agl) {
+    const d = this.def, ag = d.agility, gnd = this.landed;
+    this.rotorPower = 0;
+    this.thr = clamp(this.thr + c.lift * dt * 0.6, 0, 1); this.collective = this.thr;
+    this.ab = this.thr > 0.97 && !this.autorot;
+    let s = this.vel.length();
+    const ht = _tv1.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    const cv = gnd ? this.onCarrier() : null;
+    // catapult
+    if (gnd && cv && s < 3 && this.thr > 0.9 && !(this.catT > 0)) { this.catHold = (this.catHold || 0) + dt; if (this.catHold > 0.7) { this.catT = 2.1; this.catHold = 0; this.trapped = false; if (this.isPlayer) { toast('CATAPULT — LAUNCH!', 'good'); Cam.shakeT = Math.max(Cam.shakeT || 0, 0.6); } } }
+    else if (!(gnd && cv && s < 3)) this.catHold = 0;
+    // ---- attitude
+    const pullIn = sim ? c.pitch : c.pitch, bankIn = sim ? c.roll : -c.yaw;
+    if (gnd) {
+      this.roll = lerp(this.roll, 0, dt * 6);
+      const canRotate = s > 62 && !(this.catT > 0);
+      const tP = canRotate ? clamp(pullIn, -1, 0) * 0.22 : 0;
+      this.pitch = lerp(this.pitch, this.catT > 0 ? 0 : tP, dt * 3);
+      const steer = (sim ? (c.yaw * 1 - c.roll) : c.yaw) * 0.7 * clamp(1 - s / 90, 0.12, 1);
+      this.yRate = this.catT > 0 || this.trapped ? 0 : steer;
+    } else if (!sim) {
+      const cr = Math.cos(this.roll);
+      this.pitch = clamp(this.pitch + pullIn * 1.05 * ag * dt * Math.max(0.25, cr), -1.45, 1.45);
+      this.roll = lerp(this.roll, bankIn * 1.25, dt * 2.6 * ag);
+      const pull = Math.max(0, -pullIn) * Math.abs(Math.sin(this.roll));
+      this.yRate = lerp(this.yRate, -Math.tan(clamp(this.roll, -1.3, 1.3)) * 9.81 / Math.max(45, s) * (1 + pull * 2.5), dt * 3);
+      if (Math.abs(pullIn) > 0.05 && Math.abs(this.roll) > 0.3) this.pitch = lerp(this.pitch, this.pitch * cr, dt * pull * 2);
+    } else {
+      this.pRate += (pullIn * 1.5 * ag - this.pRate * 2.2) * dt; this.rRate += (bankIn * -2.6 * ag - this.rRate * 2.4) * dt;
+      this.pitch = clamp(this.pitch + this.pRate * dt * Math.cos(this.roll), -1.5, 1.5); this.roll += this.rRate * dt;
+      if (this.roll > Math.PI) this.roll -= Math.PI * 2; if (this.roll < -Math.PI) this.roll += Math.PI * 2;
+      this.yRate = lerp(this.yRate, -Math.sin(this.roll) * 9.81 / Math.max(45, s) * (1 + Math.max(0, -this.pRate) * 2) + c.yaw * 0.25, dt * 3);
+    }
+    this.yaw += this.yRate * dt;
+    _e1.set(-this.pitch, this.yaw, -this.roll, 'YXZ'); this.q.setFromEuler(_e1);
+    const fb = _v1.set(0, 0, -1).applyQuaternion(this.q);
+    // ---- speed along the flight path
+    const Tmax = d.mass * 9.81 * d.thrust * (1 + this.up.engine * 0.1) * (this.comps.engine > 0 ? 0.6 + 0.4 * this.comps.engine / 100 : 0);
+    const T = this.autorot ? 0 : this.ab ? Tmax : Tmax * 0.72 * this.thr / 0.97;
+    const kD = Tmax * 0.72 / (d.vmax * d.vmax);
+    this.gearDown = gnd || (agl < 300 && this.thr < 0.4);
+    let acc = (T - kD * s * s * (1 + Math.abs(pullIn) * (gnd ? 0 : 0.35)) * (this.gearDown && !gnd ? 2.6 : 1)) / m;
+    if (!gnd) acc -= 9.81 * fb.y;
+    else { acc -= (this.thr < 0.04 ? 11 : 0.4) * Math.sign(s); if (this.trapped) { acc = -46; } }
+    if (this.catT > 0) { acc += 34; this.catT -= dt; if (this.catT <= 0 && !sim) this.pitch = -0.14; }
+    s = Math.max(0, s + acc * dt);
+    if (gnd && cv && !(this.catT > 0) && this.vel.length() < 3) s = 0; // hold-back bar: on deck you wait for the catapult
+    if (gnd && this.trapped && s < 1) { this.trapped = false; s = 0; if (this.isPlayer) toast('TRAPPED — WELCOME ABOARD. [R] rearm/refuel · full throttle = catapult', 'good'); }
+    if (gnd && this.catT > 0 && cv) this.yaw = lerp(this.yaw, Math.round(this.yaw / (Math.PI * 2)) * Math.PI * 2, dt * 5);
+    // ---- direction: wings turn the airflow toward the nose; below ~65 m/s the jet sinks
+    const liftF = clamp((s - 42) / 26, 0, 1) * (this.comps.rotor > 0 ? 1 : 0.85);
+    this.stall = !gnd && agl > 3 && s < 50; this.stallWarn = !gnd && agl > 3 && s < 72;
+    if (gnd) {
+      const vy = Math.max(0, this.vel.y), dir = this.pitch < -0.05 && s > 62 ? fb : ht;
+      this.vel.copy(dir).multiplyScalar(s); this.vel.y = Math.max(this.vel.y, vy);
+      if (s < 1 && !this._stopN) { this._stopN = true; if (this.isPlayer) G.onLanded(); }
+    } else {
+      this._stopN = false;
+      const cur = _tv2.copy(this.vel); if (cur.lengthSq() < 1) cur.copy(fb);
+      cur.normalize().lerp(fb, clamp(dt * (sim ? 3 : 4.5) * liftF, 0, 1)).normalize();
+      this.vel.copy(cur).multiplyScalar(s);
+      this.vel.y -= 9.81 * (1 - liftF) * dt * 1.6;
+      if (this.stall) { this.pitch += 0.6 * dt; this.roll += rnd(-1, 1) * 0.5 * dt; }
+    }
+    if (!gnd) this.vel.addScaledVector(Weather.wind, dt * 0.05);
+    if (this.ab && Math.random() < 0.6) { const e = _tv3.set(0, 1.6, 8).applyQuaternion(this.q).add(this.pos); FX.fire.emit(e.x, e.y, e.z, this.vel.x * 0.6, this.vel.y * 0.6, this.vel.z * 0.6, 0.08, 1.2, 0, 1, 0.6, 0.25, 0.9); }
+  }
+  jetContact(dt) {
+    const vy = -this.vel.y, hs = Math.hypot(this.vel.x, this.vel.z);
+    this.pos.y = this.groundH;
+    if (this.landed) { this.vel.y = Math.max(0, this.vel.y); return; }
+    if (this.overWater) { const hard = vy > 12 || hs > 70; if (this.isPlayer) G.playerCrash(hard, hard ? '' : 'DITCHED THE JET — YOU EJECT INTO THE SEA'); else this.explode(); return; }
+    const coll = Colliders.at(this.pos.x, this.pos.z), flat = coll || World.slope(this.pos.x, this.pos.z) < 0.18;
+    const ok = flat && hs < 125 && Math.abs(this.roll) < 0.45 && this.pitch < 0.15 && this.pitch > -0.45;
+    if (ok && vy < 7) {
+      this.landed = true; this.vel.y = 0; this.pRate = this.rRate = 0;
+      const cv = this.onCarrier();
+      if (cv && hs > 12) { if (this.pos.z > cv.z - 35) { this.trapped = true; if (this.isPlayer) { toast('TRAP! — ARRESTOR WIRE CAUGHT', 'good'); Cam.shakeT = Math.max(Cam.shakeT || 0, 0.5); } } else if (this.isPlayer) toast('BOLTER — missed the wires! Full throttle and go around', 'warn'); }
+      else if (this.isPlayer && hs > 12) toast('TOUCHDOWN — throttle to 0 for brakes');
+    } else if (ok && vy < 11) { this.damage((vy - 6) * 30 + 40, null, 'crash'); if (this.dead) return; this.landed = true; this.vel.y = 0; if (this.isPlayer) toast('HARD LANDING', 'warn'); }
+    else { if (this.isPlayer) G.playerCrash(true); else this.explode(); }
   }
   // §TILTROTOR — nacelle 90 = hover (helicopter), 45 = transition, 0 = plane
   nacStep(dir) { const steps = [0, 45, 90]; let i = steps.indexOf(this.nacT); if (i < 0) i = steps.reduce((b, v, j) => Math.abs(v - this.nacT) < Math.abs(steps[b] - this.nacT) ? j : b, 0); i = clamp(i + dir, 0, 2); this.nacT = steps[i]; return steps[i]; }
@@ -2824,7 +2913,7 @@ class Heli {
     // ---- collective / throttle
     if (!sim) {
       if (wP < 0.5) {
-        const vsT = c.lift * 9, need = (W - L * Math.max(0, bu.y) + m * 2.2 * (vsT - this.vel.y)) / Math.max(0.3, tdir.y);
+        let vsT = c.lift * 9; if (vsT < 0 && agl < 14) vsT = Math.max(vsT, -1.6 - agl * 0.5); const need = (W - L * Math.max(0, bu.y) + m * 2.2 * (vsT - this.vel.y)) / Math.max(0.3, tdir.y);
         this.collective = clamp(need / Math.max(1, maxT), 0, 1); this.thr = Math.max(0.35, this.collective);
       } else { this.thr = clamp(this.thr + c.lift * dt * 0.45, 0.1, 1); this.collective = this.thr; }
     } else { this.collective = clamp(this.collective + c.lift * dt * 0.55, 0, 1); this.thr = this.collective; }
@@ -2867,6 +2956,7 @@ class Heli {
   updateVisual(alpha, dt) {
     if (this.def.tilt && this.model.raw && RW.setTilt) RW.setTilt(this.model.raw, this.nac / 90);
     if (this.def.tilt && this.model.nacelles) for (const n of this.model.nacelles) n.rotation.x = (this.nac - 90) * Math.PI / 180;
+    if (this.def.jet && this.model.glow) { const g = this.model.glow; g.scale.setScalar(this.ab ? 2.4 : 0.5 + this.thr * 0.9); g.material.opacity = this.autorot ? 0 : 0.25 + this.thr * 0.7; }
     if (this.dead && !this.isPlayer) return;
     this.mesh.position.lerpVectors(this.prevPos, this.pos, alpha); this.mesh.quaternion.slerpQuaternions(this.prevQ, this.q, alpha);
     this.rotorAngle += this.rpm * dt * 40;
@@ -2896,13 +2986,13 @@ const Cam = {
       const want = _v2.copy(tp).addScaledVector(dir, 6).add(_v3.set(0, 2.2, 0)); const gh = surfaceAt(want.x, want.z) + 0.5; if (want.y < gh) want.y = gh;
       c.position.lerp(want, 1 - Math.exp(-dt * 12)); c.lookAt(_v3.copy(tp).add(_v1.set(0, 1.6, 0)));
     } else if (this.mode === 0 || this.mode === 2) {
-      const yaw = (this.mode === 0 ? baseYaw : 0) + this.lookYaw, d = this.mode === 0 ? target.def.rad * 2.6 + 6 : this.orbitDist;
+      const yaw = (this.mode === 0 ? baseYaw : 0) + this.lookYaw, d = this.mode === 0 ? target.def.rad * 2.6 + 6 : this.orbitDist, lp = this.mode === 0 && target.def.jet ? clamp(this.lookPitch - target.pitch * Math.cos(target.roll), -1.45, 1.45) : this.lookPitch;
       if (this.mode === 2) this.orbitDist = clamp(this.orbitDist + Input.wheel * 4, 10, 200);
-      const off = _v1.set(Math.sin(yaw) * Math.cos(this.lookPitch), -Math.sin(this.lookPitch) + 0.08, Math.cos(yaw) * Math.cos(this.lookPitch)).multiplyScalar(d);
+      const off = _v1.set(Math.sin(yaw) * Math.cos(lp), -Math.sin(lp) + 0.08, Math.cos(yaw) * Math.cos(lp)).multiplyScalar(d);
       const want = _v2.copy(tp).add(off); want.y += target.def.rad * 0.4;
       const gh = surfaceAt(want.x, want.z) + 1.5; if (want.y < gh) want.y = gh;
       if (this.mode === 0) c.position.lerp(want, 1 - Math.exp(-dt * 9)); else c.position.copy(want);
-      c.lookAt(_v3.copy(tp).add(_v1.set(0, target.def.rad * 0.25, 0)).addScaledVector(_v2.set(-Math.sin(yaw), Math.sin(this.lookPitch) * 0.8, -Math.cos(yaw)), 12));
+      c.lookAt(_v3.copy(tp).add(_v1.set(0, target.def.rad * 0.25, 0)).addScaledVector(_v2.set(-Math.sin(yaw), Math.sin(lp) * 0.8, -Math.cos(yaw)), 12));
     } else if (this.mode === 1) {
       c.position.copy(target.model.cockpit).applyQuaternion(tq).add(tp);
       c.quaternion.copy(tq); c.rotateY(this.lookYaw); c.rotateX(this.lookPitch * 0.9 + 0.12);
@@ -2953,6 +3043,7 @@ const WEAPONS = {
   cannon:   { name: '30MM', full: '30mm CHAIN GUN', desc: 'explosive shells · turret follows your aim', ammo: 900, rof: 8, dmg: 40, splash: 5, speed: 1000, range: 1800, spread: 0.004, cone: 2.0, tracer: [1, 0.75, 0.25], cost: 2 },
   rockets:  { name: 'RKT', full: '70mm ROCKET POD', desc: 'unguided salvo · big area damage', ammo: 48, rof: 8, dmg: 170, splash: 14, speed: 260, range: 2200, spread: 0.01, cone: 0.3, cost: 40 },
   missiles: { name: 'ATGM', full: 'ATGM GUIDED MISSILES', desc: 'RIGHT-CLICK to lock · tank killer', ammo: 8, rof: 1.2, dmg: 520, splash: 8, speed: 180, range: 4000, guided: true, cone: 1.2, cost: 400 },
+  bombs:    { name: 'BOMB', full: '500lb BOMBS', desc: 'free-fall · drop on the BOMB IMPACT circle', ammo: 8, rof: 2, dmg: 480, splash: 26, range: 3000, cone: 3.2, cost: 250 },
   pistol:   { name: 'SIDEARM', ammo: 9999, rof: 4, dmg: 14, range: 250, spread: 0.02, hitscan: true, cone: 3, tracer: [1, 0.9, 0.5] }
 };
 function entCat(e) { return e.cat || (e instanceof Heli ? 'heli' : null); }
@@ -3115,9 +3206,10 @@ const Weapons = {
     if (w.hitscan) { hitscan(origin, dir, w.range, h, w.dmg, w.tracer); Sfx.gun(wname, h.pos, h.isPlayer); }
     else if (wname === 'cannon') { Proj.spawn({ kind: 'cannon', owner: h, pos: origin, dir, speed: w.speed, dmg: w.dmg, splash: w.splash, life: w.range / w.speed, noMesh: true, tracer: w.tracer, grav: 2 }); Sfx.gun('cannon', h.pos, h.isPlayer); FX.fire.emit(origin.x + dir.x * 1.5, origin.y + dir.y * 1.5, origin.z + dir.z * 1.5, 0, 0, 0, 0.05, 1.5, 0, 1, 0.8, 0.4, 1); }
     else if (wname === 'rockets') { Proj.spawn({ kind: 'rocket', owner: h, pos: origin, dir: dir.addScaledVector(h.vel, 1 / w.speed).normalize(), speed: w.speed + h.vel.length() * 0.5, dmg: w.dmg, splash: w.splash, life: 9, grav: 4, smoke: true }); Sfx.rocket(h.pos, h.isPlayer); }
+    else if (wname === 'bombs') { Proj.spawn({ kind: 'rocket', owner: h, pos: origin.clone().add(_v3.set(0, -0.6, 0)), dir: h.vel.lengthSq() > 1 ? h.vel.clone().normalize() : fwd.clone(), speed: h.vel.length(), dmg: w.dmg, splash: w.splash, life: 40, grav: 9.8, scale: 2.4 }); Sfx.rocket(h.pos, h.isPlayer); }
     else if (wname === 'missiles') {
       const tg = target || (h.isPlayer && h.lockP >= 1 ? h.lockT : null);
-      Proj.spawn({ kind: 'missile', owner: h, pos: origin, dir: fwd.clone().add(_v3.set(0, -0.08, 0)).normalize(), speed: 70, accel: 200, dmg: w.dmg, splash: w.splash, life: 18, target: tg, turn: tg ? 3.5 : 0, smoke: true, scale: 1.2 });
+      Proj.spawn({ kind: 'missile', owner: h, pos: origin, dir: fwd.clone().add(_v3.set(0, -0.08, 0)).normalize(), speed: 70 + (h.def && h.def.jet ? h.vel.length() : 0), accel: 200, dmg: w.dmg, splash: w.splash, life: 18, target: tg, turn: tg ? 3.5 : 0, smoke: true, scale: 1.2 });
       Sfx.rocket(h.pos, h.isPlayer, true);
     }
     return true;
@@ -3910,7 +4002,7 @@ const SaveSystem = {
     try { localStorage.setItem(this.key, json); if (manual) toast('GAME SAVED'); } catch (e) { toast('Save failed: ' + e.message, 'bad'); }
   },
   has() { return !!localStorage.getItem(this.key); },
-  load() { try { const d = JSON.parse(localStorage.getItem(this.key)); const ow = d.state.hangar && d.state.hangar.owned; if (ow && !ow.tiltrotor) ow.tiltrotor = { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }; if (ow) { ow.tiltrotor.lost = false; d.state.hangar.current = 'tiltrotor'; } if (d.state.contracts) d.state.contracts = d.state.contracts.filter(c => !c.accepted); return d; } catch (e) { return null; } }
+  load() { try { const d = JSON.parse(localStorage.getItem(this.key)); const ow = d.state.hangar && d.state.hangar.owned; if (ow && !ow.tiltrotor) ow.tiltrotor = { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }; if (ow && !ow.jet) ow.jet = { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }; if (ow) { ow.jet.lost = false; ow.tiltrotor.lost = false; d.state.hangar.current = 'tiltrotor'; } if (d.state.contracts) d.state.contracts = d.state.contracts.filter(c => !c.accepted); return d; } catch (e) { return null; } }
 };
 
 
@@ -3977,13 +4069,28 @@ const HUD = {
     const bx = 24 * s, by = H - 200 * s;
     c.fillStyle = 'rgba(4,12,8,0.55)'; c.fillRect(bx - 8, by - 20 * s, 300 * s, 196 * s); c.strokeStyle = 'rgba(125,255,138,0.4)'; c.strokeRect(bx - 8, by - 20 * s, 300 * s, 196 * s);
     const gauge = (x, y, v, label, warn) => { const r = 30 * s; c.strokeStyle = 'rgba(125,255,138,0.35)'; c.lineWidth = 5 * s; c.beginPath(); c.arc(x, y, r, Math.PI * 0.75, Math.PI * 2.25); c.stroke(); c.strokeStyle = warn ? RED : v > 0.95 ? AMB : GREEN; c.beginPath(); c.arc(x, y, r, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * clamp(v, 0, 1.1))); c.stroke(); c.lineWidth = 1.5; this.text(`${Math.round(v * 100)}`, x, y + 5 * s, warn ? RED : GREEN, 14, 'center'); this.text(label, x, y + 46 * s, GREEN, 10, 'center'); };
-    gauge(bx + 36 * s, by + 30 * s, h.collective, 'TORQUE', h.collective > 0.98);
-    gauge(bx + 116 * s, by + 30 * s, h.rpm, 'ROTOR RPM', h.rpm < 0.85 || h.rpm > 1.08);
+    if (h.def.jet) { gauge(bx + 36 * s, by + 30 * s, h.thr, h.ab ? 'AFTERBURN' : 'THROTTLE', false); gauge(bx + 116 * s, by + 30 * s, h.vel.length() / 300, `${Math.round(h.vel.length() * 1.944)} KT`, h.stallWarn); }
+    else { gauge(bx + 36 * s, by + 30 * s, h.collective, 'TORQUE', h.collective > 0.98);
+    gauge(bx + 116 * s, by + 30 * s, h.rpm, 'ROTOR RPM', h.rpm < 0.85 || h.rpm > 1.08); }
     // fuel
     const ff = h.fuel / h.maxFuel; this.text('FUEL', bx, by + 105 * s, GREEN, 11); c.strokeStyle = GREEN; c.strokeRect(bx + 40 * s, by + 96 * s, 120 * s, 10 * s); c.fillStyle = ff < 0.2 ? RED : ff < 0.35 ? AMB : GREEN; c.fillRect(bx + 40 * s, by + 96 * s, 120 * s * ff, 10 * s); this.text(`${Math.round(h.fuel)}${h.leak > 0.05 ? ' LEAK' : ''}`, bx + 166 * s, by + 105 * s, h.leak > 0.05 ? RED : GREEN, 11);
     this.text(`HULL ${Math.round(h.hp / h.maxHp * 100)}%`, bx, by + 128 * s, h.hp / h.maxHp < 0.3 ? RED : GREEN, 12);
     this.text(`${Settings.flight.toUpperCase()} · ${Cam.modes[Cam.mode]}${h.throttleCut ? ' · THROTTLE CUT' : ''}`, bx, by + 148 * s, GREEN, 11);
     const wnd = Weather.wind; this.text(`WIND ${Math.round(wnd.length() * 3.6)}km/h ${String(Math.round(((Math.atan2(wnd.x, -wnd.z) * 57.3) + 360) % 360)).padStart(3, '0')}°`, bx, by + 166 * s, Weather.gust > 8 ? AMB : GREEN, 11);
+    // jet status panel + bomb CCIP
+    if (h.def.jet) {
+      const jx = bx, jy = by - 92 * s; c.fillStyle = 'rgba(4,12,8,0.55)'; c.fillRect(jx - 8, jy - 18 * s, 300 * s, 70 * s);
+      const cvd = h.landed && h.onCarrier(), st = h.catT > 0 ? ['CATAPULT LAUNCH', AMB] : h.trapped ? ['ARRESTOR WIRE', AMB] : h.landed ? (cvd ? ['ON DECK — FULL THROTTLE [SHIFT] = CATAPULT', GREEN] : ['ON GROUND — THROTTLE 0 = BRAKES', GREEN]) : [`AIRBORNE · ${Math.round(h.pos.y - h.groundH)}m AGL`, GREEN];
+      this.text('VIPER STRIKE JET', jx, jy, GREEN, 12); this.text(st[0], jx, jy + 18 * s, st[1], 11);
+      this.text('[SHIFT/CTRL] THROTTLE · [W/S] PITCH · [A/D] BANK · [U] BACK TO HELI', jx, jy + 36 * s, GREEN, 9);
+      if (!h.landed) { this.text(`${h.gearDown ? 'GEAR+FLAPS DOWN' : 'GEAR UP'} · SINK ${Math.max(0, -h.vel.y).toFixed(1)} m/s`, jx + 150 * s, jy, -h.vel.y > 7 ? RED : GREEN, 10);
+        for (const cv of Structures.carriers) { const td = _v2.set(cv.x - 4, 18, cv.z + 70), dd = td.distanceTo(h.pos); if (dd > 5000) continue; const tp = this.proj(td); if (!tp) continue; c.strokeStyle = AMB; c.lineWidth = 2 * s; c.strokeRect(tp.x - 10 * s, tp.y - 5 * s, 20 * s, 10 * s); c.lineWidth = 1.5; this.text(`${cv.name.split(' ')[0]} DECK ${dd > 1000 ? (dd / 1000).toFixed(1) + 'km' : Math.round(dd) + 'm'}`, tp.x, tp.y - 12 * s, AMB, 10, 'center'); if (dd < 1500) this.text('land toward the bow · ~75 m/s · sink < 7', tp.x, tp.y + 20 * s, AMB, 9, 'center'); } }
+      if (h.def.weapons[h.wIdx] === 'bombs' && !h.landed) {
+        const p = _v3.copy(h.pos).add(_v2.set(0, -0.8, 0)), v = _v2.copy(h.vel); let ok = false;
+        for (let i = 0; i < 500; i++) { v.y -= 9.8 * 0.08; p.addScaledVector(v, 0.08); if (p.y <= Math.max(0, surfaceAt(p.x, p.z))) { ok = true; break; } }
+        const bp = ok && this.proj(p); if (bp) { c.strokeStyle = AMB; c.lineWidth = 2 * s; c.beginPath(); c.arc(bp.x, bp.y, 14 * s, 0, 6.28); c.moveTo(bp.x - 22 * s, bp.y); c.lineTo(bp.x - 14 * s, bp.y); c.moveTo(bp.x + 14 * s, bp.y); c.lineTo(bp.x + 22 * s, bp.y); c.stroke(); c.lineWidth = 1.5; this.text('BOMB IMPACT', bp.x, bp.y + 30 * s, AMB, 10, 'center'); }
+      }
+    }
     // tilt-rotor nacelle indicator
     if (h.def.tilt) {
       const nx = bx + 10 * s, ny = by - 34 * s, nr = 62 * s, md = h.nacMode(), mc = md === 'PLANE' ? (h.stallWarn ? RED : AMB) : GREEN;
@@ -4039,11 +4146,13 @@ const HUD = {
     if (h.comps.engine > 0 && h.comps.engine < 35) warns.push(['ENGINE DAMAGED', AMB]);
     if (h.comps.rotor < 35) warns.push(['ROTOR DAMAGED', AMB]);
     if (h.fuel / h.maxFuel < 0.15) warns.push(['LOW FUEL', AMB]);
+    if (h.def.jet && h.stall) warns.push(['STALL — NOSE DOWN, FULL THROTTLE', RED]);
+    else if (h.def.jet && h.stallWarn) warns.push([`LOW SPEED — ${Math.round(h.vel.length() * 1.944)} KT (MIN 140)`, AMB]);
     if (h.def.tilt && h.stall) warns.push(['STALL — NOSE DOWN, ADD POWER OR RAISE NACELLES', RED]);
     else if (h.def.tilt && h.stallWarn) warns.push([`STALL SPEED — ${Math.round(h.vel.length() * 3.6)} km/h (MIN 145)`, AMB]);
     if (h.vrs > 0.4) warns.push(['VORTEX RING — ADD FORWARD SPEED', RED]);
     if (agl < 40 && vs < -9 && !h.landed) warns.push(['PULL UP', RED]);
-    if (h.rpm < 0.8 && !h.landed && !(h.def.tilt && h.autorot)) warns.push(['LOW ROTOR RPM', RED]);
+    if (h.rpm < 0.8 && !h.landed && !h.def.jet && !(h.def.tilt && h.autorot)) warns.push(['LOW ROTOR RPM', RED]);
     if (h.slingMass > h.def.payload * 0.9) warns.push(['HEAVY LOAD — CLIMB LIMITED', AMB]);
     warns.forEach((w, i) => { if (w[1] === RED && Math.floor(this.warnBlink * 3) % 2) return; this.text(w[0], cx, cy + 150 * s + i * 20 * s, w[1], 15, 'center'); });
     if (threats.length || warns.some(w => w[1] === RED)) Sfx.warnTone(threats.length > 0); else Sfx.warnTone(false, true);
@@ -4274,11 +4383,11 @@ const Sfx = {
       const blades = h.def.weapons && h.type === 'heavy' ? 6 : h.model.rotors[0] ? h.model.rotors[0].mesh.children.length - 2 : 2;
       this.bladeOsc.frequency.setTargetAtTime(Math.max(1, h.rpm * (h.type === 'scout' ? 12 : 5.5) * Math.max(2, blades)), t, 0.1);
       const prox = 1 + h.washK * 0.8;
-      this.rotorAmp.gain.setTargetAtTime(h.rpm * (0.5 + h.collective * 0.6) * prox * (inside ? 0.7 : 1) * (0.25 + near * 0.75), t, 0.08);
+      this.rotorAmp.gain.setTargetAtTime((h.def.jet ? 0 : 1) * h.rpm * (0.5 + h.collective * 0.6) * prox * (inside ? 0.7 : 1) * (0.25 + near * 0.75), t, 0.08);
       this.rotorLP.frequency.setTargetAtTime(180 + h.collective * 300 + h.washK * 200, t, 0.1);
       const on = h.engineOn && !h.throttleCut && h.comps.engine > 0;
-      this.eng.frequency.setTargetAtTime(220 + h.rpm * 380, t, 0.1); this.engLP.frequency.setTargetAtTime(500 + h.rpm * 900, t, 0.1);
-      this.engG.gain.setTargetAtTime(on ? 0.05 * h.rpm * (inside ? 1.5 : 1) : 0, t, 0.2);
+      const jt = h.def.jet ? 0.3 + h.thr * 0.7 + (h.ab ? 0.4 : 0) : 0; this.eng.frequency.setTargetAtTime(h.def.jet ? 160 + jt * 420 : 220 + h.rpm * 380, t, 0.1); this.engLP.frequency.setTargetAtTime(h.def.jet ? 700 + jt * 2600 : 500 + h.rpm * 900, t, 0.1);
+      this.engG.gain.setTargetAtTime(on ? (h.def.jet ? 0.09 * jt : 0.05 * h.rpm) * (inside ? 1.5 : 1) : 0, t, 0.2);
       this.eng2.frequency.setTargetAtTime(2200 + h.rpm * 1800, t, 0.1); this.eng2G.gain.setTargetAtTime(on ? 0.008 * h.rpm : 0, t, 0.2);
       const spd = h.vel.length(); this.windG.gain.setTargetAtTime(clamp(spd / 80, 0, 1) * 0.25 + Weather.gust * 0.01, t, 0.2); this.windF.frequency.setTargetAtTime(400 + spd * 15, t, 0.2);
     } else { this.rotorAmp.gain.setTargetAtTime(0, t, 0.3); this.engG.gain.setTargetAtTime(0, t, 0.3); this.eng2G.gain.setTargetAtTime(0, t, 0.3); this.windG.gain.setTargetAtTime(0.05 + Weather.gust * 0.012, t, 0.3); }
@@ -4295,7 +4404,7 @@ const Sfx = {
 const WeaponViz = {
   attach(h) {
     const g = h.mesh, hp = h.model.hardpoints, viz = {}; h.wviz = viz;
-    const nose = hp[0] ? hp[0].clone() : new V3(0, 0.6, -3);
+    const nose = h.def.jet ? new V3(0.8, 1.45, -5.4) : hp[0] ? hp[0].clone() : new V3(0, 0.6, -3);
     const sides = hp.length >= 2 ? [hp[0].clone(), hp[1].clone()] : [nose.clone().add(new V3(-1.35, 0.1, 2.6)), nose.clone().add(new V3(1.35, 0.1, 2.6))];
     for (const w of h.def.weapons) {
       const mounts = [];
@@ -4317,6 +4426,12 @@ const WeaponViz = {
           cyl(o, 0.33, 0.33, 1.7, 0x4d5238, 0, 0, 0, 'z', 12); cyl(o, 0.34, 0.34, 0.12, 0x2a2a20, 0, 0, -0.85, 'z', 12); cyl(o, 0.34, 0.34, 0.12, 0x2a2a20, 0, 0, 0.85, 'z', 12);
           for (let i = 0; i < 7; i++) { const a = i / 6 * Math.PI * 2, r = i ? 0.19 : 0; cyl(o, 0.055, 0.055, 0.05, 0x050505, Math.cos(a) * r, Math.sin(a) * r, -0.92, 'z', 6); }
           box(o, 0.08, 0.25, 0.6, 0x2a2a22, 0, 0.3, 0); mounts.push({ obj: o, muz: new V3(0, 0, -1.1) });
+        }
+      } else if (w === 'bombs') {
+        for (const s of sides) {
+          const o = new THREE.Group(); o.position.set(s.x * 0.6, s.y - 0.55, s.z - 0.4); g.add(o); box(o, 0.1, 0.2, 1.6, 0x2f312d, 0, 0.3, 0);
+          const ms = []; for (const dz of [-0.9, 0.9]) { const m = new THREE.Group(); m.position.set(0, 0, dz); o.add(m); cyl(m, 0.24, 0.24, 1.5, 0x4a4f3a, 0, 0, 0, 'z', 10); const nc = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.5, 10), mat(0x4a4f3a)); nc.rotation.x = -Math.PI / 2; nc.position.z = -1.0; m.add(nc); for (let k = 0; k < 4; k++) { const f = box(m, 0.02, 0.32, 0.3, 0x3a3e2e, 0, 0, 0.85); f.rotation.z = k * Math.PI / 2 + 0.78; } box(m, 0.5, 0.04, 0.04, 0xd0b020, 0, 0, -0.55); ms.push(m); }
+          mounts.push({ obj: o, muz: new V3(0, -0.2, 0), ms });
         }
       } else if (w === 'missiles') {
         for (const s of sides) {
@@ -4340,6 +4455,7 @@ const WeaponViz = {
   update(h, dt) {
     if (!h.wviz) return;
     const mg = h.wviz.mg; if (mg) { h._spin = lerp(h._spin || 0, (h.cool.mg || -1) > -0.2 ? 1 : 0, dt * 6); for (const m of mg.mounts) m.spin.rotation.z += h._spin * dt * 60; }
+    const bm = h.wviz.bombs; if (bm) { const n = Math.min(4, Math.ceil(h.ammo.bombs || 0)); let k = 0; for (const m of bm.mounts) for (const x of m.ms) x.visible = k++ < n; }
     const ms = h.wviz.missiles; if (ms) { const n = Math.min(4, Math.ceil(h.ammo.missiles || 0)); let k = 0; for (const m of ms.mounts) for (const x of m.ms) x.visible = k++ < n; }
   }
 };
@@ -4486,6 +4602,7 @@ const RW_UNIT = { rifle: 'rifleman', rocket: 'rocket', jeep: 'jeep', truck: 'tru
 function rwOK() { return window.RW && window.RW.ready && !G.noAssets; }
 function rwWrap(obj) { const g = new THREE.Group(); obj.rotation.y = Math.PI / 2; g.add(obj); obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } }); return g; }
 function rwHeliModel(type, liv) {
+  if (type === 'jet') return null;
   try {
     const raw = RW.heli(RW_HELI[type], RW_LIV[liv]), g = rwWrap(raw);
     const box3 = new THREE.Box3().setFromObject(g), size = box3.getSize(new V3()), mn = box3.min, mx = box3.max;
@@ -4564,7 +4681,7 @@ const G = {
   },
   newState(seed) {
     const up = () => ({ armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 });
-    return { seed, credits: 1e12, rep: 0, stats: { kills: 0, contracts: 0, lost: 0 }, hangar: { owned: { scout: { up: up() }, transport: { up: up() }, tiltrotor: { up: up() } }, current: 'tiltrotor' }, war: War.newState(), farps: [], contracts: [], depots: {}, bridgesDown: [], spotGroups: {}, farpNext: 0, cNext: 0 };
+    return { seed, credits: 1e12, rep: 0, stats: { kills: 0, contracts: 0, lost: 0 }, hangar: { owned: { scout: { up: up() }, transport: { up: up() }, tiltrotor: { up: up() }, jet: { up: up() } }, current: 'tiltrotor' }, war: War.newState(), farps: [], contracts: [], depots: {}, bridgesDown: [], spotGroups: {}, farpNext: 0, cNext: 0 };
   },
   async start(seed, save) {
     document.getElementById('loading').style.display = 'flex'; document.getElementById('loading').textContent = `GENERATING ARCHIPELAGO · SEED ${seed}`;
@@ -4605,12 +4722,15 @@ const G = {
   makePlayerHeli(type, pos, yaw = 0) {
     if (this.player) { this.player.remove(); Ents.delete(this.player.id); }
     const own = this.state.hangar.owned[type], sv = own.save || {};
+    if (HELI_DEFS[type].jet) { const cv = this.nearestCarrier(pos); pos = new V3(cv.x - 4, 18, cv.z + 100); yaw = 0; }
     const h = new Heli(type, 'player', pos, Object.assign({ player: true, upgrades: own.up, yaw }, sv));
     h.cat = 'heli'; h.radius = h.def.rad * 0.6; addEnt(h); this.scene.add(h.mesh); markHot(h.mesh);
     WeaponViz.attach(h);
+    if (h.def.jet) { h.thr = 0; h.landed = true; }
     this.player = h; this.state.hangar.current = type; this.crashed = false;
     return h;
   },
+  nearestCarrier(pos) { let best = Structures.carriers[0], bd = 1e18; for (const cv of Structures.carriers) { const d = dist2(pos.x, pos.z, cv.x, cv.z); if (d < bd) { bd = d; best = cv; } } return best; },
   switchHeli(k, keep) {
     const h = this.player; if (!h) return;
     const own = this.state.hangar.owned; own[h.type].save = h.serialize();
@@ -4751,6 +4871,10 @@ const G = {
     if (this.foot) return;
     if (!h || h.dead) return;
     if (k.hit('KeyY')) AirWing.callStrike(Cam.aimPoint);
+    if (k.hit('KeyU')) {
+      if (!h.def.jet) { this._lastHeli = h.type; const oj = this.state.hangar.owned.jet || (this.state.hangar.owned.jet = { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }); if (oj.lost) { oj.lost = false; oj.save = null; } this.switchHeli('jet'); Cam.lookYaw = 0; Cam.lookPitch = -0.12; toast('VIPER on the carrier deck — FULL THROTTLE [Shift] to catapult launch', 'good'); }
+      else { const back = this._lastHeli && this.state.hangar.owned[this._lastHeli] && !this.state.hangar.owned[this._lastHeli].lost ? this._lastHeli : 'tiltrotor'; const air = !h.landed; const cv = this.nearestCarrier(h.pos); this.switchHeli(back); if (air) { const p = this.player; p.pos.set(cv.x - 4, 18, cv.z - 40); p.prevPos.copy(p.pos); p.landed = true; toast('Back in the helicopter on the carrier deck'); } }
+    }
     if (k.hit('KeyC') || k.hit('PadBack')) { Cam.mode = (Cam.mode + 1) % 5; toast(`VIEW: ${['CHASE', 'COCKPIT', 'ORBIT', 'TARGETING', 'WEAPON CAM — see your guns'][Cam.mode]}`); Cam.zoom = 0; if (Cam.mode >= 3) { Cam.lookYaw = 0; Cam.lookPitch = -0.1; } }
     if (k.hit('KeyZ')) Cam.zoom = Cam.mode === 3 ? (Cam.zoom + 1) % Cam.zooms.length : 0;
     for (let i = 0; i < 4; i++) if (k.hit('Digit' + (i + 1)) && i < h.def.weapons.length) h.wIdx = i;
@@ -4795,7 +4919,7 @@ const G = {
       for (const k in h.cool) h.cool[k] -= dt;
       const w = h.def.weapons[h.wIdx]; if (w && (Input.lmb || Input.down('Space') || Input.down('PadA')) && !MapView.open) Weapons.fire(h, w, Cam.aimPoint, 0);
       if (h.model.gunners.length) DoorGunners.update(h, dt);
-      Weapons.updateLock(h, dt); h.washK = FX.wash(h, dt); this.serviceTick(dt);
+      Weapons.updateLock(h, dt); h.washK = h.def.jet ? 0 : FX.wash(h, dt) || 0; this.serviceTick(dt);
     } else { World.washU.value.z = 0; Ocean.mat.uniforms.uWash.value.z = 0; }
     Units.update(dt); War.update(dt); Battles.update(dt); AirWing.update(dt); if (h && !h.dead && !this.foot) WeaponViz.update(h, dt); Proj.update(dt); FX.update(dt); Sling.update(dt); Farp.update(dt); Contracts.update(dt); Structures.update(dt);
     Weather.update(dt, this.camera.position); DayNight.update(dt); Ocean.update(this.time, this.camera.position);
