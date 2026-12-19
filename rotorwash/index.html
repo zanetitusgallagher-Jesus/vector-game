@@ -95,7 +95,7 @@ td:first-child{color:var(--haz)}
 <tr><td>C</td><td>Cycle camera (chase / cockpit / orbit / targeting / WEAPON CAM — see your guns)</td></tr><tr><td>Y</td><td>Call an airstrike from carrier jets on your crosshair</td></tr><tr><td>U</td><td>Jump into the VIPER jet on the carrier (U again = back to your helicopter)</td></tr><tr><td>Jet</td><td>Shift/Ctrl throttle (100% = afterburner) · W/S pitch · A/D bank · full throttle on deck = catapult · land on the back of the deck to catch the wire · throttle 0 = brakes</td></tr><tr><td>Z</td><td>Zoom (targeting)</td></tr>
 <tr><td>N</td><td>Sensor: normal/thermal/NV</td></tr><tr><td>V</td><td>Scout: spot (mark targets 60s)</td></tr>
 <tr><td>H</td><td>Sling hook attach / release</td></tr><tr><td>G</td><td>Load / unload troops</td></tr>
-<tr><td>T</td><td>Troop order (on map: set marker)</td></tr><tr><td>B</td><td>Buy FARP module (at base) </td></tr>
+<tr><td>T</td><td>Troop order (on map: set marker)</td></tr><tr><td>B (hold)</td><td>BOOST — rocket boosters, way faster (meter refills when you let go)</td></tr>
 <tr><td>M</td><td>Tactical map</td></tr><tr><td>J</td><td>Contracts board</td></tr><tr><td>K</td><td>Hangar (landed at base)</td></tr>
 <tr><td>R</td><td>Service at base/FARP · on foot: request pickup</td></tr><tr><td>R / F</td><td>Tilt-rotor nacelles up / down (arcade: HOVER·TRANSITION·PLANE steps; sim: hold for continuous)</td></tr><tr><td>Esc / P</td><td>Pause</td></tr>
 <tr><td>Gamepad</td><td>LS cyclic/pitch-yaw · RS look · LT/RT down/up · A fire · B flare · X hook · Y weapon</td></tr>
@@ -1716,7 +1716,7 @@ const Input = {
     this.pad = null;
     for (const p of pads) if (p && p.connected) { this.pad = p; break; }
     if (!this.pad) return;
-    const b = this.pad.buttons, map = { 0: 'PadA', 1: 'PadB', 2: 'PadX', 3: 'PadY', 4: 'PadLB', 5: 'PadRB', 8: 'PadBack', 9: 'PadStart', 12: 'PadUp', 13: 'PadDown' };
+    const b = this.pad.buttons, map = { 0: 'PadA', 1: 'PadB', 2: 'PadX', 3: 'PadY', 4: 'PadLB', 5: 'PadRB', 8: 'PadBack', 9: 'PadStart', 10: 'PadLS', 12: 'PadUp', 13: 'PadDown' };
     for (const k in map) { const d = b[k] && b[k].pressed; if (d && !this.padPrev[k]) this.pressed[map[k]] = true; this.keys[map[k]] = d; this.padPrev[k] = d; }
   },
   axis(i) { if (!this.pad) return 0; const v = this.pad.axes[i] || 0; return Math.abs(v) < 0.15 ? 0 : v; },
@@ -2586,12 +2586,12 @@ const FX = {
 
 // §HELI ---------------------------------------------------------------
 const HELI_DEFS = {
-  scout:   { name: 'KESTREL Scout', mass: 1400, thrust: 1.9, vmax: 72, agility: 1.35, armor: 0.75, fuel: 500, burn: 1.2, payload: 900, troops: 0, weapons: ['mg'], hp: 260, cost: 0, washScale: 0.75, rad: 5, stealth: 1, spot: true },
-  gunship: { name: 'HALBERD Gunship', mass: 4200, thrust: 1.7, vmax: 78, agility: 1.0, armor: 1.6, fuel: 900, burn: 2.4, payload: 1400, troops: 0, weapons: ['cannon', 'rockets', 'missiles'], hp: 520, cost: 42000, washScale: 1.1, rad: 8, stealth: 1, rep: 2 },
-  transport: { name: 'MULE Transport', mass: 4800, thrust: 1.75, vmax: 66, agility: 0.85, armor: 0.95, fuel: 1100, burn: 2.6, payload: 3200, troops: 8, weapons: ['mg'], gunners: 2, hp: 420, cost: 0, washScale: 1.2, rad: 9 },
-  heavy:   { name: 'ATLAS Heavy-Lift', mass: 10500, thrust: 1.75, vmax: 58, agility: 0.6, armor: 1.2, fuel: 2200, burn: 5, payload: 12000, troops: 12, weapons: [], hp: 700, cost: 60000, washScale: 1.6, rad: 14, rep: 3 },
-  experimental: { name: 'WRAITH-X Experimental', mass: 3600, thrust: 2.0, vmax: 95, agility: 1.3, armor: 1.25, fuel: 900, burn: 2.6, payload: 1500, troops: 0, weapons: ['cannon', 'missiles'], hp: 480, cost: 120000, washScale: 1.0, rad: 7, stealth: 0.45, rep: 6 },
-  tiltrotor: { name: 'SAILFISH Tilt-Rotor', mass: 6200, thrust: 1.7, vmax: 70, planeVmax: 140, agility: 0.85, armor: 0.8, fuel: 1700, burn: 3, payload: 2400, troops: 12, weapons: ['mg', 'rockets'], gunners: 1, hp: 380, cost: 0, washScale: 1.1, rad: 8, tilt: true, R: 3.7 },
+  scout:   { name: 'KESTREL Scout', mass: 1400, thrust: 1.9, vmax: 110, agility: 1.35, armor: 0.75, fuel: 500, burn: 1.2, payload: 900, troops: 0, weapons: ['mg'], hp: 260, cost: 0, washScale: 0.75, rad: 5, stealth: 1, spot: true },
+  gunship: { name: 'HALBERD Gunship', mass: 4200, thrust: 1.7, vmax: 118, agility: 1.0, armor: 1.6, fuel: 900, burn: 2.4, payload: 1400, troops: 0, weapons: ['cannon', 'rockets', 'missiles'], hp: 520, cost: 42000, washScale: 1.1, rad: 8, stealth: 1, rep: 2 },
+  transport: { name: 'MULE Transport', mass: 4800, thrust: 1.75, vmax: 100, agility: 0.85, armor: 0.95, fuel: 1100, burn: 2.6, payload: 3200, troops: 8, weapons: ['mg'], gunners: 2, hp: 420, cost: 0, washScale: 1.2, rad: 9 },
+  heavy:   { name: 'ATLAS Heavy-Lift', mass: 10500, thrust: 1.75, vmax: 85, agility: 0.6, armor: 1.2, fuel: 2200, burn: 5, payload: 12000, troops: 12, weapons: [], hp: 700, cost: 60000, washScale: 1.6, rad: 14, rep: 3 },
+  experimental: { name: 'WRAITH-X Experimental', mass: 3600, thrust: 2.0, vmax: 145, agility: 1.3, armor: 1.25, fuel: 900, burn: 2.6, payload: 1500, troops: 0, weapons: ['cannon', 'missiles'], hp: 480, cost: 120000, washScale: 1.0, rad: 7, stealth: 0.45, rep: 6 },
+  tiltrotor: { name: 'SAILFISH Tilt-Rotor', mass: 6200, thrust: 1.7, vmax: 100, planeVmax: 195, agility: 0.85, armor: 0.8, fuel: 1700, burn: 3, payload: 2400, troops: 12, weapons: ['mg', 'rockets'], gunners: 1, hp: 380, cost: 0, washScale: 1.1, rad: 8, tilt: true, R: 3.7 },
   jet: { name: 'VIPER Strike Jet', mass: 9000, thrust: 1.15, vmax: 250, agility: 1.4, armor: 1.0, fuel: 3200, burn: 5, payload: 0, troops: 0, weapons: ['cannon', 'missiles', 'rockets', 'bombs'], hp: 460, cost: 0, washScale: 0, rad: 7, jet: true, stealth: 0.8 }
 };
 const _tv1 = new V3(), _tv2 = new V3(), _tv3 = new V3();
@@ -2611,7 +2611,7 @@ class Heli {
     this.ammo = {}; for (const w of this.def.weapons) this.ammo[w] = opts.ammo?.[w] ?? WEAPONS[w].ammo * (1 + this.up.weapons * 0.25);
     this.wIdx = 0; this.cool = {}; this.landed = false; this.groundH = 0; this.overWater = false; this.rotorPower = 1; this.sling = null; this.troops = []; this.dead = false;
     this.vrs = 0; this.autorot = false; this.leak = 0; this.washK = 0; this.lockT = null; this.lockP = 0; this.isPlayer = !!opts.player;
-    this.smokeAcc = 0; this.spotCd = 0;
+    this.smokeAcc = 0; this.spotCd = 0; this.boost = 100; this.boostCd = 0; this.boosting = false; this.boostReq = false;
     this.nac = 90; this.nacT = 90; this.thr = 0.6; this.stall = false; this.stallWarn = false; this.strikeCd = 0; this.wingL = 0;
   }
   get slingMass() { return this.sling ? this.sling.mass : 0; }
@@ -2670,7 +2670,7 @@ class Heli {
     const fwdSpeed = this.vel.x * ft.x + this.vel.z * ft.z, sideSpeed = this.vel.x * -ft.z + this.vel.z * ft.x;
     if (!sim) {
       const brake = Math.abs(c.pitch) < 0.05 ? clamp(fwdSpeed * 0.012, -0.3, 0.3) : 0;
-      const tP = c.pitch * 0.42 * Math.min(1.2, ag) - brake;
+      const tP = c.pitch * 0.56 * Math.min(1.2, ag) - brake;
       const sideBrake = clamp(sideSpeed * 0.02, -0.25, 0.25);
       const tR = c.roll * 0.35 - this.yRate * 0.22 * clamp(fwdSpeed / 30, 0, 1) - sideBrake;
       this.pitch = lerp(this.pitch, tP, dt * 2.5 * ag); this.roll = lerp(this.roll, tR, dt * 2.5 * ag);
@@ -2714,6 +2714,17 @@ class Heli {
     if (this.vrs > 0.3) { this.pitch += rnd(-1, 1) * this.vrs * 0.01; this.roll += rnd(-1, 1) * this.vrs * 0.01; }
     this.vel.addScaledVector(F, dt / m);
     }
+    // §BOOST — hold B: rocket boosters (all aircraft)
+    if (c.boost !== undefined) this.boostReq = !!c.boost;
+    const bOn = this.isPlayer && this.boostReq && this.boost > 0 && !this.landed && !this.dead && !this.autorot;
+    if (bOn && !this.boosting && this.isPlayer) { Cam.shakeT = Math.max(Cam.shakeT || 0, 0.25); }
+    this.boosting = bOn;
+    if (bOn) {
+      this.boost = Math.max(0, this.boost - dt * 16); this.boostCd = 1.2;
+      const f = d.jet ? _tv1.set(0, 0, -1).applyQuaternion(this.q) : _tv1.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+      this.vel.addScaledVector(f, (d.jet ? 26 : 20) * dt);
+      if (Math.random() < 0.9) for (const sx of d.jet ? [0] : [-0.9, 0.9]) { const e = _tv2.set(sx, d.jet ? 1.6 : 1.2, d.jet ? 8 : 2.5).applyQuaternion(this.q).add(this.pos); FX.fire.emit(e.x, e.y, e.z, this.vel.x * 0.5 - f.x * 25, this.vel.y * 0.5, this.vel.z * 0.5 - f.z * 25, 0.12, 1.5, 0, 0.55, 0.8, 1, 0.95); }
+    } else { this.boostCd -= dt; if (this.boostCd <= 0) this.boost = Math.min(100, this.boost + dt * 14); }
     if (this.sling) Sling.applyToHeli(this, dt);
     this.pos.addScaledVector(this.vel, dt);
     // ---- fuel
@@ -2978,7 +2989,7 @@ const Cam = {
     const mx = Input.mdx + Input.axis(2) * 900 * dt, my = Input.mdy * (Settings.inv ? -1 : 1) + Input.axis(3) * 600 * dt;
     const zf = this.mode === 3 ? this.zooms[this.zoom] / 55 : 1;
     this.lookYaw -= mx * sens * zf; this.lookPitch = clamp(this.lookPitch - my * sens * zf, -1.45, 1.2);
-    let fov = 62;
+    let fov = 62 + (this.bf = lerp(this.bf || 0, isHeli && target.boosting ? 14 : 0, 1 - Math.exp(-dt * 4)));
     const tq = isHeli ? target.mesh.quaternion : null, tp = isHeli ? target.mesh.position : target.pos;
     const baseYaw = isHeli ? target.yaw : 0;
     if (!isHeli) { // on foot
@@ -4063,6 +4074,7 @@ const HUD = {
     c.save(); c.translate(cx, cy); c.rotate(h.roll); c.strokeStyle = 'rgba(125,255,138,0.55)';
     for (let p = -30; p <= 30; p += 10) { const y = (h.pitch * 57.3 + p) * 4 * s; if (Math.abs(y) > 150 * s) continue; c.beginPath(); if (p === 0) { c.moveTo(-140 * s, y); c.lineTo(-50 * s, y); c.moveTo(50 * s, y); c.lineTo(140 * s, y); } else { c.setLineDash(p < 0 ? [4, 4] : []); c.moveTo(-80 * s, y); c.lineTo(-40 * s, y); c.moveTo(40 * s, y); c.lineTo(80 * s, y); } c.stroke(); c.setLineDash([]); }
     c.restore();
+    this.drawPlus(h);
     // flight-path vector
     if (spd > 15) { const fp = this.proj(_v2.copy(h.pos).addScaledVector(h.vel, 6)); if (fp) { c.strokeStyle = GREEN; c.beginPath(); c.arc(fp.x, fp.y, 6 * s, 0, 6.28); c.moveTo(fp.x - 14 * s, fp.y); c.lineTo(fp.x - 6 * s, fp.y); c.moveTo(fp.x + 6 * s, fp.y); c.lineTo(fp.x + 14 * s, fp.y); c.moveTo(fp.x, fp.y - 6 * s); c.lineTo(fp.x, fp.y - 12 * s); c.stroke(); } }
     // ---- bottom-left: engine block
@@ -4210,6 +4222,48 @@ const HUD = {
     this.text(G.rescue ? `RESCUE INBOUND — ${G.rescue.heli ? Math.round(G.rescue.heli.pos.distanceTo(f.pos)) + 'm' : 'launching'}` : '[R] REQUEST PICKUP (rescue contract)', W / 2, H - 50 * s, AMB, 15, 'center');
     const c = this.ctx; c.strokeStyle = GREEN; c.beginPath(); c.arc(W / 2, H / 2, 4, 0, 6.28); c.stroke();
     this.drawMarkers();
+  },
+  drawPlus(h) {
+    const c = this.ctx, W = this.w, H = this.h, s = this.s, cx = W / 2, cy = H / 2;
+    // ---- boost meter
+    const bw = 240 * s, bx = cx - bw / 2, by = H - 96 * s, bc = h.boosting ? '#aef4ff' : h.boost < 20 ? RED : '#5fd0ff';
+    c.fillStyle = 'rgba(4,12,8,0.6)'; c.fillRect(bx - 8, by - 22 * s, bw + 16, 40 * s);
+    c.strokeStyle = bc; c.lineWidth = 1.5; c.strokeRect(bx, by, bw, 11 * s); c.fillStyle = bc; c.fillRect(bx + 1, by + 1, (bw - 2) * h.boost / 100, 11 * s - 2);
+    for (let i = 1; i < 10; i++) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(bx + bw * i / 10, by, 1.5, 11 * s); }
+    this.text(h.boosting ? '▶▶ BOOSTERS LIT' : h.boost < 100 ? 'BOOST RECHARGING' : 'BOOST READY · HOLD [B]', bx, by - 7 * s, bc, 11);
+    this.text(`${Math.round(h.vel.length() * 3.6)} km/h`, bx + bw, by - 6 * s, h.boosting ? '#ffffff' : bc, 15, 'right');
+    if (h.boosting) { c.save(); c.strokeStyle = 'rgba(210,245,255,0.4)'; c.lineWidth = 2; for (let i = 0; i < 28; i++) { const a = Math.random() * 6.283, r0 = (240 + Math.random() * 160) * s, r1 = r0 + (50 + Math.random() * 140) * s; c.beginPath(); c.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); c.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); c.stroke(); } c.restore(); }
+    // ---- bank indicator
+    const R = 125 * s; c.strokeStyle = 'rgba(125,255,138,0.5)'; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, R, -Math.PI / 2 - 1.06, -Math.PI / 2 + 1.06); c.stroke();
+    for (const a of [-60, -45, -30, -15, 0, 15, 30, 45, 60]) { const t = -Math.PI / 2 + a * Math.PI / 180, l = (a % 30 ? 6 : 12) * s; c.beginPath(); c.moveTo(cx + Math.cos(t) * R, cy + Math.sin(t) * R); c.lineTo(cx + Math.cos(t) * (R + l), cy + Math.sin(t) * (R + l)); c.stroke(); }
+    { const t = -Math.PI / 2 + clamp(h.roll, -1.1, 1.1); c.save(); c.translate(cx + Math.cos(t) * (R - 4 * s), cy + Math.sin(t) * (R - 4 * s)); c.rotate(t + Math.PI / 2); c.fillStyle = Math.abs(h.roll) > 0.9 ? AMB : GREEN; c.beginPath(); c.moveTo(0, -1); c.lineTo(-6 * s, 10 * s); c.lineTo(6 * s, 10 * s); c.closePath(); c.fill(); c.restore(); }
+    // ---- threats: enemy aircraft (6 km) and AA (2.5 km)
+    const thr = [];
+    for (const e of Ents.values()) { if (e.dead || !e.pos || !isEnemy('A', e.faction)) continue; const air = e.cat === 'jet' || e.cat === 'heli'; const aa = e.cat === 'unit' && (e.kind === 'aagun' || e.kind === 'sam' || e.kind === 'manpads'); if (!air && !aa) continue; const d = e.pos.distanceTo(h.pos); if (d > (air ? 6000 : 2500)) continue; thr.push([d, e, air]); }
+    thr.sort((a, b) => a[0] - b[0]);
+    const nm = e => e.call || (e.def && e.def.name ? e.def.name.split(' ')[0] : null) || (e.kind ? e.kind.toUpperCase() : 'TGT');
+    for (const [d, e, air] of thr.slice(0, 10)) {
+      const ds = d > 1000 ? (d / 1000).toFixed(1) + 'km' : Math.round(d) + 'm', p = this.proj(e.pos), col = air ? '#ff5a4a' : AMB;
+      if (p && p.x > 20 && p.x < W - 20 && p.y > 20 && p.y < H - 20) {
+        const r = (air ? 18 : 12) * s, k = 6 * s; c.strokeStyle = col; c.lineWidth = 2; c.beginPath();
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(p.x + sx * r, p.y + sy * (r - k)); c.lineTo(p.x + sx * r, p.y + sy * r); c.lineTo(p.x + sx * (r - k), p.y + sy * r); }
+        c.stroke(); c.lineWidth = 1.5; this.text(`${nm(e)} ${ds}`, p.x, p.y - r - 5 * s, col, 10, 'center');
+      } else {
+        const v = _v1.copy(e.pos).project(G.camera); let dx = v.x, dy = -v.y; if (v.z > 1) { dx = -dx; dy = -dy; }
+        const a = Math.atan2(dy, dx), rr = 210 * s, ax = cx + Math.cos(a) * rr, ay = cy + Math.sin(a) * rr;
+        c.save(); c.translate(ax, ay); c.rotate(a); c.fillStyle = col; c.beginPath(); c.moveTo(13 * s, 0); c.lineTo(-6 * s, -8 * s); c.lineTo(-6 * s, 8 * s); c.closePath(); c.fill(); c.restore();
+        this.text(`${air ? nm(e) : 'AA'} ${ds}`, ax, ay + 20 * s, col, 9, 'center');
+      }
+    }
+    // ---- target info
+    const tg = h.lockT && !h.lockT.dead ? h.lockT : (thr.find(t => t[2]) || [])[1];
+    if (tg && tg.pos) {
+      const tx = W - 262 * s, ty = 150 * s, d = tg.pos.distanceTo(h.pos), hp = clamp((tg.hp ?? 1) / (tg.maxHp || tg.hp || 1), 0, 1), lk = tg === h.lockT;
+      c.fillStyle = 'rgba(30,4,4,0.6)'; c.fillRect(tx, ty, 242 * s, 58 * s); c.strokeStyle = lk ? AMB : 'rgba(255,90,74,0.7)'; c.strokeRect(tx, ty, 242 * s, 58 * s);
+      this.text(`${lk ? (h.lockP >= 1 ? 'LOCKED ' : 'LOCKING ') : 'NEAREST THREAT · '}${nm(tg)}`, tx + 8 * s, ty + 17 * s, lk ? AMB : '#ff7a6a', 12);
+      this.text(`${d > 1000 ? (d / 1000).toFixed(2) + ' km' : Math.round(d) + ' m'} · ${tg.vel ? Math.round(tg.vel.length() * 3.6) + ' km/h' : 'ground'}`, tx + 8 * s, ty + 34 * s, '#ffd0c8', 11);
+      c.strokeStyle = '#ff7a6a'; c.strokeRect(tx + 8 * s, ty + 42 * s, 226 * s, 7 * s); c.fillStyle = hp > 0.5 ? '#ff7a6a' : RED; c.fillRect(tx + 8 * s, ty + 42 * s, 226 * s * hp, 7 * s);
+    }
   },
   drawStatus() {
     const s = this.s, W = this.w, S = G.state; if (!S) return;
@@ -4386,7 +4440,7 @@ const Sfx = {
       this.rotorAmp.gain.setTargetAtTime((h.def.jet ? 0 : 1) * h.rpm * (0.5 + h.collective * 0.6) * prox * (inside ? 0.7 : 1) * (0.25 + near * 0.75), t, 0.08);
       this.rotorLP.frequency.setTargetAtTime(180 + h.collective * 300 + h.washK * 200, t, 0.1);
       const on = h.engineOn && !h.throttleCut && h.comps.engine > 0;
-      const jt = h.def.jet ? 0.3 + h.thr * 0.7 + (h.ab ? 0.4 : 0) : 0; this.eng.frequency.setTargetAtTime(h.def.jet ? 160 + jt * 420 : 220 + h.rpm * 380, t, 0.1); this.engLP.frequency.setTargetAtTime(h.def.jet ? 700 + jt * 2600 : 500 + h.rpm * 900, t, 0.1);
+      const jt = h.def.jet ? 0.3 + h.thr * 0.7 + (h.ab ? 0.4 : 0) : 0; this.eng.frequency.setTargetAtTime(h.def.jet ? 160 + jt * 420 : 220 + h.rpm * 380 + (h.boosting ? 260 : 0), t, 0.1); this.engLP.frequency.setTargetAtTime(h.def.jet ? 700 + jt * 2600 : 500 + h.rpm * 900, t, 0.1);
       this.engG.gain.setTargetAtTime(on ? (h.def.jet ? 0.09 * jt : 0.05 * h.rpm) * (inside ? 1.5 : 1) : 0, t, 0.2);
       this.eng2.frequency.setTargetAtTime(2200 + h.rpm * 1800, t, 0.1); this.eng2G.gain.setTargetAtTime(on ? 0.008 * h.rpm : 0, t, 0.2);
       const spd = h.vel.length(); this.windG.gain.setTargetAtTime(clamp(spd / 80, 0, 1) * 0.25 + Weather.gust * 0.01, t, 0.2); this.windF.frequency.setTargetAtTime(400 + spd * 15, t, 0.2);
@@ -4860,15 +4914,14 @@ const G = {
     const ax0 = Input.axis(0), ax1 = Input.axis(1), lt = Input.trig(6), rt = Input.trig(7);
     const up = (k.down('KeyE') || k.down('ShiftLeft') || k.down('ShiftRight') ? 1 : 0) - (k.down('KeyQ') || k.down('ControlLeft') || k.down('ControlRight') ? 1 : 0);
     const nac = (k.down('KeyR') && !(this.player && this.player.landed) ? 1 : 0) - (k.down('KeyF') ? 1 : 0);
-    if (!sim) return { pitch: (k.down('KeyW') ? 1 : 0) - (k.down('KeyS') ? 1 : 0) - ax1, yaw: (k.down('KeyA') ? 1 : 0) - (k.down('KeyD') ? 1 : 0) - ax0, roll: 0, lift: clamp(up + rt - lt, -1, 1), cut: k.hit('KeyX'), nac };
-    return { pitch: clamp((k.down('KeyW') ? 1 : 0) - (k.down('KeyS') ? 1 : 0) - ax1, -1, 1), roll: clamp((k.down('KeyD') ? 1 : 0) - (k.down('KeyA') ? 1 : 0) + ax0, -1, 1), yaw: (k.down('KeyQ') ? 1 : 0) - (k.down('KeyE') ? 1 : 0) + (k.down('PadLB') ? 1 : 0) - (k.down('PadRB') && false ? 1 : 0), lift: clamp((k.down('ShiftLeft') || k.down('ShiftRight') ? 1 : 0) - (k.down('ControlLeft') || k.down('ControlRight') ? 1 : 0) + rt - lt, -1, 1), cut: k.hit('KeyX'), nac };
+    if (!sim) return { pitch: (k.down('KeyW') ? 1 : 0) - (k.down('KeyS') ? 1 : 0) - ax1, yaw: (k.down('KeyA') ? 1 : 0) - (k.down('KeyD') ? 1 : 0) - ax0, roll: 0, lift: clamp(up + rt - lt, -1, 1), cut: k.hit('KeyX'), nac, boost: k.down('KeyB') || k.down('PadLS') };
+    return { pitch: clamp((k.down('KeyW') ? 1 : 0) - (k.down('KeyS') ? 1 : 0) - ax1, -1, 1), roll: clamp((k.down('KeyD') ? 1 : 0) - (k.down('KeyA') ? 1 : 0) + ax0, -1, 1), yaw: (k.down('KeyQ') ? 1 : 0) - (k.down('KeyE') ? 1 : 0) + (k.down('PadLB') ? 1 : 0) - (k.down('PadRB') && false ? 1 : 0), lift: clamp((k.down('ShiftLeft') || k.down('ShiftRight') ? 1 : 0) - (k.down('ControlLeft') || k.down('ControlRight') ? 1 : 0) + rt - lt, -1, 1), cut: k.hit('KeyX'), nac, boost: k.down('KeyB') || k.down('PadLS') };
   },
   handleKeys() {
     const k = Input, h = this.player;
     if (k.hit('KeyM')) MapView.toggle();
     if (k.hit('KeyJ')) { this.openPanel('pContracts'); Contracts.render(); }
     if (k.hit('KeyK')) Hangar.open();
-    if (k.hit('KeyB')) { Hangar.tab = 'farp'; Hangar.open(); }
     if (k.hit('Escape') || k.hit('KeyP') || k.hit('PadStart')) { if (MapView.open) MapView.toggle(); else this.pause(true); }
     if (k.hit('KeyT')) { if (!MapView.open) MapView.toggle(); MapView.marker = true; toast('Click the map to place the squad marker'); }
     if (k.hit('KeyN')) { Cam.sensor = (Cam.sensor + 1) % 3; toast(`SENSOR: ${['NORMAL', 'THERMAL (WHITE-HOT)', 'NIGHT VISION'][Cam.sensor]}`); }
