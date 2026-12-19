@@ -15,4 +15,6 @@ Follow the plugin's sqm-mancom-deck skill exactly: last week Monday to Sunday in
 Everything is read-only except the new deck and its Google Slides copy. Never show phone numbers. Never invent a number.
 
 Your final message is pushed and emailed: the week covered, admissions answer rate, callers lost at the main number and open callbacks with last week's, how many Fill-in slides the team must complete by Friday 5 pm, which sources are still waiting, both links, and a Gaps line if any source failed.
+
+If the hgph-sqm-kit plugin is not enabled in this session, read the kit from GitHub instead: repo zanetitusgallagher-Jesus/vector-game, branch claude/admiring-wright-j44tvv, folder hgph-sqm-kit. Use the GitHub connection in Composio (COMPOSIO_REMOTE_WORKBENCH, proxy_execute("GET", "https://api.github.com/repos/zanetitusgallagher-Jesus/vector-game/contents/hgph-sqm-kit/<path>", "github", query_params={"ref": "claude/admiring-wright-j44tvv"}), base64-decode "content"). Read agents/sqm-extraction-agent.md, skills/sqm-sources/references/sources.md, the view skill and each extractor skill it names, plus their scripts, and follow them as written. If neither the plugin nor GitHub is available, build nothing: say so in the final message.
 ```
