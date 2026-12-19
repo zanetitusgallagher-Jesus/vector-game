@@ -77,6 +77,13 @@ The tilt-rotor carries 12 troops and slings up to 2400 kg. It has no autorotatio
 - **Air-to-air missiles (VIPER, key 2):** right-click to lock an aircraft, then fire. When a missile is fired at you, drop flares with **L** (or **F**).
 - Enemy aircraft show as red brackets, edge arrows, red icons on the map, and in the target box.
 
+## Paratroopers
+
+- **Press G in the air (above about 40 m)** and a stick of paratroopers jumps out one by one. They free-fall, open their parachutes, drift with the wind and land.
+- On the ground they form an Accord squad that heads off to capture the nearest enemy point. Use T on the map to give them a marker.
+- If troops are aboard, those are the ones who jump. If not, a fresh 6–12 man airborne stick jumps from any aircraft.
+- Drop over land: anyone who drifts into the sea is lost.
+
 ## Code map
 Everything lives in one module script, split into sections marked `§`:
 
