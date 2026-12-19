@@ -64,6 +64,11 @@ The tilt-rotor carries 12 troops and slings up to 2400 kg. It has no autorotatio
 - **Runways:** the jet can also land on flat ground. Set the throttle to 0 for brakes.
 - **Helicopters** land on the carrier deck too. Descend slowly and arcade mode flares the last few metres for you. Press R on the deck to rearm and refuel.
 
+## Boost and HUD
+
+- **Hold B for boost.** Rocket boosters on every aircraft give a huge burst of speed. The meter at the bottom of the screen drains while you boost and refills once you let go. All helicopters also have higher top speeds.
+- **HUD:** a bank-angle arc, red brackets on enemy aircraft and amber brackets on AA, arrows at the screen edge for threats you can't see, and a target box (locked target or nearest threat) showing distance, speed and health.
+
 ## Code map
 Everything lives in one module script, split into sections marked `§`:
 
