@@ -24,7 +24,7 @@ URL options: `?seed=N` (world seed) and `?autostart=1` (skip the menu).
 | L (or F) | Flares |
 | H / G | Sling hook / troops board-unload |
 | R | Service at base/FARP · on foot: request pickup |
-| R / F (tilt-rotor) | Nacelles up / down: HOVER 90° · TRANSITION 45° · PLANE 0° |
+| R / F (tilt-rotor) | Nacelles up / down: HOVER 90° · TRANSITION 45° · PLANE 0° (F wraps from PLANE back to HOVER) |
 | X | Throttle cut |
 | C / Z / N | Camera / zoom / sensor (thermal, NV) |
 | M / J / K / B / T / V | Map / contracts / hangar / FARP shop / squad marker / spot |
@@ -39,6 +39,11 @@ Six airframes:
 - Experimental (rep 6)
 
 The tilt-rotor carries 12 troops and slings up to 2400 kg. It has no autorotation, so engine loss means a hard landing in hover or a glide to a beach or ditching at sea in plane mode. It makes rotor wash only with the nacelles above 60°, and its large rotor discs strike trees, buildings and terrain, so it needs a clear landing zone. Plane mode stalls below about 27 m/s.
+
+## Battles, extraction and rescue
+- Frontline battles start near you every so often: two armies of tanks, jeeps, trucks and about 16 infantry each fight it out at a contested base. They show as ⚔ on the HUD and map, and Accord wins hurt the enemy garrison.
+- Extraction and CSAR: land (or hover low) within about 200 m of the squad or pilot and they board by themselves. Land or hover low at any friendly base to finish.
+- Shot down: press R on foot and the rescue helicopter lands next to you and picks you up.
 
 ## Code map
 Everything lives in one module script, split into sections marked `§`:
