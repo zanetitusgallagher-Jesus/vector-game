@@ -1,6 +1,6 @@
 {
   "name": "hgph-sqm-kit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "HGPH Quality Management (SQM) extraction agent kit: read-only extractors for Aircall, Zoho CRM, the Callback Tracker, Survicate, Dynamics 365 and HappyFox, plus two views built from them: the daily HGPH Pulse and the weekly ManCom deck (QM 8.4 template).",
   "author": { "name": "AnchorEd" },
   "keywords": ["sqm", "quality-management", "hgph", "aircall", "zoho", "survicate", "callback-tracker", "mancom", "daily-pulse"]

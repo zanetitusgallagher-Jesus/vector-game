@@ -75,3 +75,4 @@ Checks that reads pass, writes to each QM source are blocked, and the kit's work
 ## Changelog
 
 - 1.0.0: kit created from hgph-aircall 0.2.0. Added the agent, the source registry, Zoho, Callback Tracker, Survicate, Dynamics 365 and HappyFox extractors, the Daily Pulse and ManCom views, the extended read-only guard and the routine prompts.
+- 1.0.1: Zoho skill uses the lead statuses as Zoho stores them (Raw Lead, Qualified Lead, Interested Lead, Under Review, null) and flags any new status instead of dropping it.

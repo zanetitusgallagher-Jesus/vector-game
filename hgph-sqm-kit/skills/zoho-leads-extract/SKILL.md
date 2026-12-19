@@ -16,7 +16,9 @@ Act as the Zoho **extractor**: read, count, validate. No commentary here; the vi
 - Times carry the Manila offset: `'2026-12-10T00:00:00+08:00'`. Use `>=` start and `<` next-day start.
 - A 204 "Empty response" means zero rows, not an error.
 - COQL returns at most 2,000 rows per query and 200 per page by default; use `group by` and `count(id)` instead of pulling rows.
-- Field names: `Hub` (empty = "No hub"), `Lead_Status` (Raw, Under review, Qualified, Interested, Decided), `Created_Time`, `Converted__s`, `VOH_Attendance_Date`, `In_Person_Orientation_Attendance_Date`. If a query fails on a field name, call `getFields` for Leads once and adapt.
+- Field names: `Hub` (empty = "No hub"), `Lead_Status`, `Created_Time`, `Converted__s`, `VOH_Attendance_Date`, `In_Person_Orientation_Attendance_Date`. If a query fails on a field name, call `getFields` for Leads once and adapt.
+- `Lead_Status` values as Zoho stores them (seen December 2026): `Raw Lead`, `Qualified Lead`, `Interested Lead`, `Under Review`, and null. Filter and match on these exact strings (for example `Lead_Status = 'Raw Lead'`); a filter on `'Raw'` or `'Qualified'` matches nothing and silently returns zero. Group by `Lead_Status` rather than filtering wherever you can, so a new or renamed value still shows up.
+- For slides and output, shorten the stored value to its label: Raw Lead → Raw, Qualified Lead → Qualified, Interested Lead → Interested, Under Review → Under review, null → No status. Any other value (for example a Decided stage) is kept as Zoho spells it and reported in `checks.notes` as a new status, never dropped or merged.
 
 ## Queries
 
@@ -36,11 +38,11 @@ Replace `<S>` and `<E>` with start and end (exclusive) timestamps.
 Return one JSON object (keep it in the conversation or the workbench; do not paste raw rows):
 
 ```json
-{"period": "2026-12-10", "total": 42,
- "by_hub": {"HG Main": {"Raw": 9, "Qualified": 8, "Decided": 1}, "No hub": {"Raw": 23}, "Davao": {"Qualified": 1}},
- "no_hub": 23, "no_hub_pct": 54.8,
- "mtd": {"total": 299, "by_group": {"HG Main": 150, "No hub": 104, "Regional": 45}},
- "comparison": {"period": "2026-12-03", "total": 31, "by_hub": {}},
+{"period": "2026-12-18", "total": 49,
+ "by_hub": {"HG Main": {"Raw": 8, "Qualified": 7, "Interested": 1}, "No hub": {"Raw": 24}, "Imus": {"Qualified": 3, "Interested": 1}},
+ "no_hub": 24, "no_hub_pct": 49.0,
+ "mtd": {"total": 524, "by_group": {"HG Main": 264, "No hub": 195, "Regional": 65}},
+ "comparison": {"period": "2026-12-11", "total": 43, "by_hub": {}},
  "checks": {"status": "PASS", "notes": []}}
 ```
 
