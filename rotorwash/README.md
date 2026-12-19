@@ -31,10 +31,9 @@ URL options: `?seed=N` (world seed) and `?autostart=1` (skip the menu).
 
 ## Aircraft
 Six airframes:
-- Scout, Transport (starting aircraft)
+- Scout, Transport, **SAILFISH Tilt-Rotor** (starting aircraft)
 - Gunship (rep 2)
 - Heavy-Lift (rep 3)
-- **SAILFISH Tilt-Rotor** (rep 4)
 - Experimental (rep 6)
 
 The tilt-rotor carries 12 troops and slings up to 2400 kg. It has no autorotation, so engine loss means a hard landing in hover or a glide to a beach or ditching at sea in plane mode. It makes rotor wash only with the nacelles above 60°, and its large rotor discs strike trees, buildings and terrain, so it needs a clear landing zone. Plane mode stalls below about 27 m/s.
