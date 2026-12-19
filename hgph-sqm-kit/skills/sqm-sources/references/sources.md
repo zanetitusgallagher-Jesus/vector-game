@@ -67,3 +67,17 @@ Create a folder only if it is missing.
 | CSAT ratings | none in the last 7 days |
 | NPS | show only with 30 or more responses |
 | Small base | under 30 calls or 10 ratings: say so instead of drawing a conclusion |
+
+## AnchorEd QM dashboard datasets (live queries to reuse)
+
+The Data artifact `d9c7d9d7-…` (AnchorEd QM · Leads, calls & CSAT) already runs these queries successfully. Read one with `db_get datasets/<id>` when an extractor needs the exact working query.
+
+| Dataset id | Source | What |
+|---|---|---|
+| `aircall_calls` | Aircall via Composio workbench | Last 4 Monday–Sunday weeks: weekly admissions answer rate, waits, lost at main, callback rate, outbound; per-line totals; misses by hour |
+| `leads_status`, `leads_hub`, `leads_owner`, `leads_source`, `leads_brand` | Zoho CRM COQL | All leads grouped by status, hub, owner, source, brand tag, each by `Converted__s` |
+| `leads_monthly` | Zoho CRM COQL | New leads per month, last 12 months, converted or not |
+| `deals_count`, `tasks_status` | Zoho CRM COQL | Deals logged; tasks by status |
+| `survicate_csat` | Survicate via Composio workbench | Ten functions, YTD and last 3 months, last response per survey |
+
+The kit's extractors use the same calls, so the dashboard, the Pulse and the ManCom deck agree. The dashboard refreshes when opened; the kit does not write to it.

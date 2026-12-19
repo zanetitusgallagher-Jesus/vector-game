@@ -29,6 +29,8 @@ Replace `<S>` and `<E>` with start and end (exclusive) timestamps.
 4. **Year by month** (ManCom YTD chart): one query 2 per month, January to the last full month.
 5. **HS Intro attended**: `select count(id) from Leads where ((VOH_Attendance_Date between '<s>' and '<e>') or (In_Person_Orientation_Attendance_Date between '<s>' and '<e>'))` with dates as `yyyy-MM-dd`.
 
+6. **Breakdowns the QM dashboard already runs** (all time, `group by X, Converted__s limit 200`): `Owner`, `Lead_Source`, `Brands` (a lead can carry several brand tags, so brand totals exceed lead totals). Add the created-time filter when a period is wanted.
+
 ## Output
 
 Return one JSON object (keep it in the conversation or the workbench; do not paste raw rows):
