@@ -1,0 +1,54 @@
+# ROTORWASH
+
+An open-world military helicopter sandbox in one self-contained HTML file. Three.js r160 loads from a CDN; there are no build tools and no external assets. Every model, texture and sound is generated in code.
+
+## Run
+Open `rotorwash/index.html` in a modern desktop browser. It needs internet access for the Three.js CDN. Some browsers block ES modules on `file://`; if yours does, serve the folder:
+
+```bash
+cd rotorwash && python3 -m http.server 8000
+```
+
+Then open http://localhost:8000.
+
+URL options: `?seed=N` (world seed) and `?autostart=1` (skip the menu).
+
+## Controls (arcade; sim mapping is in the in-game Controls panel)
+| Key | Action |
+|---|---|
+| W/S | Cyclic forward/back (plane mode: pitch) |
+| A/D | Yaw (plane mode: bank and turn) |
+| E/Shift, Q/Ctrl | Climb / descend (plane mode: throttle) |
+| Mouse / LMB / RMB | Look and aim / fire / missile lock |
+| 1–4, wheel | Select weapon |
+| L (or F) | Flares |
+| H / G | Sling hook / troops board-unload |
+| R | Service at base/FARP · on foot: request pickup |
+| R / F (tilt-rotor) | Nacelles up / down: HOVER 90° · TRANSITION 45° · PLANE 0° |
+| X | Throttle cut |
+| C / Z / N | Camera / zoom / sensor (thermal, NV) |
+| M / J / K / B / T / V | Map / contracts / hangar / FARP shop / squad marker / spot |
+
+## Aircraft
+Six airframes:
+- Scout, Transport (starting aircraft)
+- Gunship (rep 2)
+- Heavy-Lift (rep 3)
+- **SAILFISH Tilt-Rotor** (rep 4)
+- Experimental (rep 6)
+
+The tilt-rotor carries 12 troops and slings up to 2400 kg. It has no autorotation, so engine loss means a hard landing in hover or a glide to a beach or ditching at sea in plane mode. It makes rotor wash only with the nacelles above 60°, and its large rotor discs strike trees, buildings and terrain, so it needs a clear landing zone. Plane mode stalls below about 27 m/s.
+
+## Code map
+Everything lives in one module script, split into sections marked `§`:
+
+CORE, NOISE, SETTINGS, INPUT, WORLD, OCEAN, SKY/WEATHER, MODELS, STRUCTURES, FX, HELI (and TILTROTOR), CAMERA, WEAPONS, UNITS, AI, SLING, TROOPS, FARP, CONTRACTS, ECONOMY, SAVE, HUD, MAP, AUDIO, ASSETS, GAME, BOOT.
+
+Entities live in an ID-keyed `Ents` map with serialisable state, ready for future co-op.
+
+The RW procedural asset library is inlined. If it fails, built-in primitive models are used instead.
+
+## Debug
+`window.ROTORWASH.dbg` provides `credits()`, `rep(n)`, `god()`, `tick(n)` and `unlockAll()`.
+
+Saves are stored in `localStorage` under `rw_save_v1`. Changes to the quality preset apply after a reload.
