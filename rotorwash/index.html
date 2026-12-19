@@ -3967,7 +3967,7 @@ const Econ = {
 const Hangar = {
   tab: 'helis',
   open() {
-    if (!G.player || !G.player.landed || !G.nearBase(G.player.pos, 300, true)) { toast('Hangar is available when landed at a friendly airfield or the command ship', 'warn'); return; }
+    if (!G.player || G.foot) { toast('Get in an aircraft first', 'warn'); return; }
     G.openPanel('pHangar'); this.render();
   },
   render() {
@@ -4002,7 +4002,7 @@ const SaveSystem = {
     try { localStorage.setItem(this.key, json); if (manual) toast('GAME SAVED'); } catch (e) { toast('Save failed: ' + e.message, 'bad'); }
   },
   has() { return !!localStorage.getItem(this.key); },
-  load() { try { const d = JSON.parse(localStorage.getItem(this.key)); const ow = d.state.hangar && d.state.hangar.owned; if (ow && !ow.tiltrotor) ow.tiltrotor = { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }; if (ow && !ow.jet) ow.jet = { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }; if (ow) { ow.jet.lost = false; ow.tiltrotor.lost = false; d.state.hangar.current = 'tiltrotor'; } if (d.state.contracts) d.state.contracts = d.state.contracts.filter(c => !c.accepted); return d; } catch (e) { return null; } }
+  load() { try { const d = JSON.parse(localStorage.getItem(this.key)); const ow = d.state.hangar && d.state.hangar.owned; if (ow && !ow.tiltrotor) ow.tiltrotor = { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }; if (ow) for (const k of Object.keys(HELI_DEFS)) { if (!ow[k]) ow[k] = { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }; ow[k].lost = false; } if (ow) { ow.jet.lost = false; ow.tiltrotor.lost = false; d.state.hangar.current = 'tiltrotor'; } if (d.state.contracts) d.state.contracts = d.state.contracts.filter(c => !c.accepted); return d; } catch (e) { return null; } }
 };
 
 
@@ -4681,7 +4681,7 @@ const G = {
   },
   newState(seed) {
     const up = () => ({ armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 });
-    return { seed, credits: 1e12, rep: 0, stats: { kills: 0, contracts: 0, lost: 0 }, hangar: { owned: { scout: { up: up() }, transport: { up: up() }, tiltrotor: { up: up() }, jet: { up: up() } }, current: 'tiltrotor' }, war: War.newState(), farps: [], contracts: [], depots: {}, bridgesDown: [], spotGroups: {}, farpNext: 0, cNext: 0 };
+    return { seed, credits: 1e12, rep: 0, stats: { kills: 0, contracts: 0, lost: 0 }, hangar: { owned: Object.fromEntries(Object.keys(HELI_DEFS).map(k => [k, { up: up() }])), current: 'tiltrotor' }, war: War.newState(), farps: [], contracts: [], depots: {}, bridgesDown: [], spotGroups: {}, farpNext: 0, cNext: 0 };
   },
   async start(seed, save) {
     document.getElementById('loading').style.display = 'flex'; document.getElementById('loading').textContent = `GENERATING ARCHIPELAGO · SEED ${seed}`;
@@ -4707,6 +4707,7 @@ const G = {
     toast('Click the view to capture the mouse. Press [M] for the tactical map.');
   },
   baseSpot() {
+    if (Structures.ship && Structures.ship.deck) { const d = Structures.ship.deck; return { x: d.x, z: d.z, y: d.y, name: Structures.ship.name }; }
     const home = World.pois[World.homeId];
     if (War.pt(home.id).owner === 'A' && home.padPos) return { x: home.padPos.x, z: home.padPos.z, y: home.padPos.y, name: home.name };
     const af = World.pois.find(p => p.type === 'airfield' && War.pt(p.id).owner === 'A' && p.padPos); if (af) return { x: af.padPos.x, z: af.padPos.z, y: af.padPos.y, name: af.name };
@@ -4734,8 +4735,11 @@ const G = {
   switchHeli(k, keep) {
     const h = this.player; if (!h) return;
     const own = this.state.hangar.owned; own[h.type].save = h.serialize();
-    const pos = h.pos.clone(), yaw = h.yaw; this.makePlayerHeli(k, pos.add(new V3(keep ? 0 : 4, 0, 0)), yaw);
-    this.player.pos.y = surfaceAt(this.player.pos.x, this.player.pos.z); this.player.landed = true; this.player.prevPos.copy(this.player.pos);
+    const pos = h.pos.clone(), yaw = h.yaw, air = !h.landed && !keep, vel = h.vel.clone(); this.makePlayerHeli(k, pos.clone().add(new V3(keep ? 0 : 4, 0, 0)), yaw);
+    const p = this.player;
+    if (air) { p.pos.copy(pos); p.yaw = yaw; p.landed = false; p.vel.copy(vel); if (p.def.jet) { const f = new V3(-Math.sin(yaw), 0, -Math.cos(yaw)); if (p.vel.dot(f) < 110) p.vel.copy(f.multiplyScalar(110)); p.thr = 0.8; p.pos.y = Math.max(p.pos.y, surfaceAt(p.pos.x, p.pos.z) + 60); } }
+    else { p.pos.y = surfaceAt(p.pos.x, p.pos.z); p.landed = true; }
+    p.prevPos.copy(p.pos);
     if (!keep) toast(`Now flying: ${HELI_DEFS[k].name}`);
   },
   nearBase(pos, r, hangarOnly) {
@@ -4766,7 +4770,7 @@ const G = {
   },
   playerCrash(hard, msg) {
     if (this.crashed) return; this.crashed = true; const h = this.player, S = this.state;
-    S.hangar.owned[h.type].lost = true; S.hangar.owned[h.type].save = null; S.stats.lost++;
+    S.hangar.owned[h.type].save = null; S.stats.lost++; // unlimited: airframes are never lost
     for (const c of S.contracts.slice()) if (c.accepted && (c.aboard || c.boarded)) Contracts.fail(c, 'lost in crash');
     if (h.sling) Sling.release(h);
     if (hard) {
@@ -4785,7 +4789,7 @@ const G = {
   },
   recoverPilot(insurance) {
     const S = this.state, H = S.hangar; this.removeFoot(); this.rescue && this.endRescue();
-    let k = Object.keys(H.owned).find(t => !H.owned[t].lost);
+    let k = H.owned[H.current] ? H.current : Object.keys(H.owned).find(t => !H.owned[t].lost);
     if (!k) { const lostT = H.current; const cost = Math.round(Econ.value('scout') * 0.25); S.credits = Math.max(0, S.credits - cost); H.owned.scout = H.owned.scout || { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }; H.owned.scout.lost = false; k = 'scout'; toast(`Insurance re-issued a ${HELI_DEFS.scout.name} (−${cost}cr)`, 'warn'); }
     this.spawnAtBase(k); toast(`Back at ${S.lastBase.name}. Lost airframes can be re-insured in the hangar [K].`);
     SaveSystem.save();
@@ -4872,8 +4876,8 @@ const G = {
     if (!h || h.dead) return;
     if (k.hit('KeyY')) AirWing.callStrike(Cam.aimPoint);
     if (k.hit('KeyU')) {
-      if (!h.def.jet) { this._lastHeli = h.type; const oj = this.state.hangar.owned.jet || (this.state.hangar.owned.jet = { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }); if (oj.lost) { oj.lost = false; oj.save = null; } this.switchHeli('jet'); Cam.lookYaw = 0; Cam.lookPitch = -0.12; toast('VIPER on the carrier deck — FULL THROTTLE [Shift] to catapult launch', 'good'); }
-      else { const back = this._lastHeli && this.state.hangar.owned[this._lastHeli] && !this.state.hangar.owned[this._lastHeli].lost ? this._lastHeli : 'tiltrotor'; const air = !h.landed; const cv = this.nearestCarrier(h.pos); this.switchHeli(back); if (air) { const p = this.player; p.pos.set(cv.x - 4, 18, cv.z - 40); p.prevPos.copy(p.pos); p.landed = true; toast('Back in the helicopter on the carrier deck'); } }
+      if (!h.def.jet) { this._lastHeli = h.type; const oj = this.state.hangar.owned.jet || (this.state.hangar.owned.jet = { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }); if (oj.lost) { oj.lost = false; oj.save = null; } this.switchHeli('jet', true); Cam.lookYaw = 0; Cam.lookPitch = -0.12; toast('VIPER on the carrier deck — FULL THROTTLE [Shift] to catapult launch', 'good'); }
+      else { const back = this._lastHeli && this.state.hangar.owned[this._lastHeli] && !this.state.hangar.owned[this._lastHeli].lost ? this._lastHeli : 'tiltrotor'; const air = !h.landed; const cv = this.nearestCarrier(h.pos); this.switchHeli(back, true); toast(`Now flying: ${HELI_DEFS[back].name}`); if (air) { const p = this.player; p.vel.set(0, 0, 0); p.pos.set(cv.x - 4, 18, cv.z - 40); p.prevPos.copy(p.pos); p.landed = true; toast('Back in the helicopter on the carrier deck'); } }
     }
     if (k.hit('KeyC') || k.hit('PadBack')) { Cam.mode = (Cam.mode + 1) % 5; toast(`VIEW: ${['CHASE', 'COCKPIT', 'ORBIT', 'TARGETING', 'WEAPON CAM — see your guns'][Cam.mode]}`); Cam.zoom = 0; if (Cam.mode >= 3) { Cam.lookYaw = 0; Cam.lookPitch = -0.1; } }
     if (k.hit('KeyZ')) Cam.zoom = Cam.mode === 3 ? (Cam.zoom + 1) % Cam.zooms.length : 0;
