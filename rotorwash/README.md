@@ -97,3 +97,12 @@ The RW procedural asset library is inlined. If it fails, built-in primitive mode
 `window.ROTORWASH.dbg` provides `credits()`, `rep(n)`, `god()`, `tick(n)` and `unlockAll()`.
 
 Saves are stored in `localStorage` under `rw_save_v1`. Changes to the quality preset apply after a reload.
+
+## Co-op (2 players online)
+- **Host:** on the title screen press **HOST CO-OP** (or **HOST CO-OP** in the pause menu mid-game). A 5-letter **room code** appears at the top of the screen.
+- **Wingman:** type that code into the **ROOM CODE** box on the title screen and press **JOIN**. You load into the host's world on the same carrier.
+- You fight the same war: the same enemies, bases, battles, captures and enemy jets. Your kills count, enemy fire hits you both, and each of you sees the other's aircraft, shots and explosions.
+- A green **◆ HOST / ◆ WINGMAN** tag shows where your partner is, with an edge arrow when they're off screen, and a green dot on the minimap and map.
+- The wingman can drop paratroopers (**G** in the air) and call airstrikes (**Y**); both happen in the host's war. Troop loading, sling cargo and contracts are host-only.
+- The world keeps running when either player opens a menu. If the host leaves, the wingman carries on solo in that world.
+- Works over the internet, peer to peer, using the free PeerJS room service. Use the GitHub Pages link: the Claude artifact preview may block the connection.

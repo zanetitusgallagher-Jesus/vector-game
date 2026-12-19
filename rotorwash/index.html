@@ -64,6 +64,10 @@ td:first-child{color:var(--haz)}
   <div style="display:flex;flex-direction:column;align-items:center">
   <button class="big" id="bNew">NEW CAMPAIGN</button>
   <button class="big" id="bCont">CONTINUE</button>
+  <div style="border:1px solid rgba(125,255,138,0.35);padding:8px;margin:6px 0;border-radius:4px"><div class="small" style="color:#7dff8a;margin-bottom:6px">CO-OP · 2 PLAYERS ONLINE</div>
+  <button class="big" id="bHost">HOST CO-OP</button>
+  <div style="display:flex;gap:6px;justify-content:center;align-items:center;margin-top:6px"><input id="coopCode" placeholder="ROOM CODE" maxlength="6" style="width:130px;text-align:center;text-transform:uppercase;font-size:16px"><button class="big" id="bJoin" style="margin:0">JOIN</button></div>
+  <div class="small" id="coopMsg" style="min-height:16px;margin-top:4px"></div></div>
   <button class="big" id="bSet">SETTINGS</button>
   <button class="big" id="bCtl">CONTROLS</button>
   </div>
@@ -103,7 +107,7 @@ td:first-child{color:var(--haz)}
 
 <div class="panel" id="pPause"><div class="box" style="text-align:center"><h2>PAUSED</h2>
  <div style="display:flex;flex-direction:column;align-items:center">
- <button class="big" id="bResume">RESUME</button><button class="big" id="bSave">SAVE</button>
+ <button class="big" id="bResume">RESUME</button><button class="big" id="bPHost">HOST CO-OP</button><button class="big" id="bSave">SAVE</button>
  <button class="big" id="bPSet">SETTINGS</button><button class="big" id="bPCtl">CONTROLS</button><button class="big" id="bQuit">QUIT TO TITLE</button></div>
  <div class="small" id="pauseInfo"></div>
 </div></div>
@@ -3062,6 +3066,8 @@ function entCat(e) { return e.cat || (e instanceof Heli ? 'heli' : null); }
 function isEnemy(a, b) { return a && b && a !== 'N' && b !== 'N' && a !== b; }
 function damageEnt(e, amt, from, kind) {
   if (!e || e.dead) return;
+  if (e.netRemote) { if (Net.role === 'host' && Net.open) Net.send({ t: 'hit', a: Math.round(amt * 10) / 10, k: kind || 'bullet' }); return; }
+  if (e.netProxy) { if ((from === G.player || from === G.foot) && isEnemy('A', e.faction)) G.hitMark = G.time; if (Net.open) Net.dmg(e, amt, kind || 'bullet'); return; }
   if (from && from === G.player && isEnemy('A', e.faction)) G.hitMark = G.time;
   if (e instanceof Heli) { e.damage(amt, from, kind); return; }
   if (e.cat === 'foot') { G.footDamage(amt); return; }
@@ -3133,7 +3139,7 @@ const Proj = {
   },
   spawn(o) {
     const p = this.pool.find(q => !q.active); if (!p) return null;
-    Object.assign(p, { active: true, kind: o.kind, owner: o.owner, faction: o.owner?.faction || o.faction, target: o.target || null, life: o.life || 8, dmg: o.dmg, splash: o.splash || 0, speed: o.speed, grav: o.grav ?? 0, turn: o.turn || 0, smoke: !!o.smoke, heat: !!o.heat, age: 0, tracer: o.tracer || null, warned: false, accel: o.accel || 0 });
+    Object.assign(p, { active: true, kind: o.kind, owner: o.owner, faction: o.owner?.faction || o.faction, target: o.target || null, life: o.life || 8, dmg: o.dmg, splash: o.splash || 0, speed: o.speed, grav: o.grav ?? 0, turn: o.turn || 0, smoke: !!o.smoke, heat: !!o.heat, age: 0, tracer: o.tracer || null, warned: false, accel: o.accel || 0, ghost: false });
     p.pos.copy(o.pos); p.prev.copy(o.pos); p.vel.copy(o.dir).multiplyScalar(o.speed); p.mesh.visible = !o.noMesh; p.mesh.scale.setScalar(o.scale || 1);
     return p;
   },
@@ -3158,6 +3164,7 @@ const Proj = {
       if (p.mesh.visible) { p.mesh.position.copy(p.pos); p.mesh.lookAt(_v1.copy(p.pos).add(p.vel)); }
       if (p.tracer) FX.tracer(p.prev, p.pos, p.tracer, 0.05);
       if (p.smoke) { FX.smoke.emit(p.pos.x, p.pos.y, p.pos.z, rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5), 2.2, 0.8, 3.5, 0.8, 0.8, 0.78, 0.45, 0.3); FX.fire.emit(p.pos.x, p.pos.y, p.pos.z, 0, 0, 0, 0.06, 1.2, 0, 1, 0.7, 0.3, 1); }
+      if (p.ghost) { const gg = surfaceAt(p.pos.x, p.pos.z); if (p.pos.y < gg || p.life <= 0 || (p.target && !p.target.dead && p.turn && p.pos.distanceTo(p.target.pos) < 10)) { p.active = false; p.mesh.visible = false; } continue; }
       // collisions
       let hit = null;
       const segLen = p.prev.distanceTo(p.pos);
@@ -3355,6 +3362,7 @@ function nearestCover(pos, r) { let best = null, bd = r; for (const e of Ents.va
 
 // §AI — strategic war ---------------------------------------------------
 const ACTIVE_R = 1700;
+function coopDist(x, z, pp) { let d = dist2(x, z, pp.x, pp.z); const r = Net.role === 'host' && Net.open ? (Net.remoteLive ? Net.remote.pos : Net.lastRemote) : null; if (r) d = Math.min(d, dist2(x, z, r.x, r.z)); return d; }
 const War = {
   tickT: 0, lodT: 0,
   newState() {
@@ -3489,11 +3497,11 @@ const War = {
     // LOD every 1s
     this.lodT -= dt; if (this.lodT > 0) return; this.lodT = 1;
     for (const g of W.groups) {
-      const d = dist2(g.x, g.z, pp.x, pp.z);
+      const d = coopDist(g.x, g.z, pp);
       if (!g.spawned && d < ACTIVE_R) this.spawnGroup(g); else if (g.spawned && d > ACTIVE_R + 400) this.despawnGroup(g);
     }
     for (const p of World.pois) {
-      const s = this.pt(p.id), d = dist2(p.x, p.z, pp.x, pp.z);
+      const s = this.pt(p.id), d = coopDist(p.x, p.z, pp);
       if (!s.spawned && d < ACTIVE_R) this.spawnGarrison(p, s); else if (s.spawned && d > ACTIVE_R + 400) this.despawnGarrison(p, s);
       if (s.spawned) this.tacticalPoint(p, s, 1);
     }
@@ -3588,7 +3596,7 @@ const Battles = {
     const fp = G.focusPos();
     for (const b of this.list.slice()) {
       let nA = 0, nM = 0; for (const u of b.units) if (!u.dead && Ents.has(u.id)) { if (u.faction === 'A') nA++; else nM++; }
-      const far = dist2(fp.x, fp.z, b.x, b.z) > 3200;
+      const far = coopDist(b.x, b.z, fp) > 3200;
       if (far || nA === 0 || nM === 0 || G.time - b.t0 > 420) {
         if (!far && (nA === 0 || nM === 0)) { const win = nA ? 'A' : 'M'; toast(win === 'A' ? `Battle at ${b.name}: ACCORD VICTORY` : `Battle at ${b.name}: Accord forces routed`, win === 'A' ? '' : 'bad'); const lose = War.pt(win === 'A' ? b.pm : b.pa); lose.garrison = Math.max(5, lose.garrison - 15); if (win === 'A') Econ.addRep(15); }
         for (const u of b.units) if (Ents.has(u.id) && (far || u.dead === false)) { if (far || G.time - b.t0 > 420) delEnt(u); else { u.path = null; u.battle = null; } }
@@ -3762,7 +3770,8 @@ const Sling = {
 // §TROOPS ----------------------------------------------------------------
 const Troops = {
   toggle(h) {
-    if (h.pos.y - h.groundH > 25 && !h.landed) { Para.jump(h); return; }
+    if (h.pos.y - h.groundH > 25 && !h.landed) { if (Net.role === 'guest' && h.pos.y - h.groundH >= 40 && !Para.queue) Net.send({ t: 'para' }); Para.jump(h); return; }
+    if (Net.role === 'guest') { toast('Co-op wingman: troop loading is host-only — drop paratroopers from the air [G]', 'warn'); return; }
     if (!h.def.troops) { toast('This airframe cannot carry troops', 'warn'); return; }
     if (h.pos.y - h.groundH > 6 || h.vel.length() > 6) { toast('Land or hover low (<6m, slow) to load/unload', 'warn'); return; }
     // board nearby friendly player squad (extraction) or downed pilot / vip
@@ -4201,6 +4210,7 @@ const HUD = {
       if (this.proj(tp, p)) { c.strokeStyle = AMB; c.beginPath(); c.moveTo(p.x, p.y - 10 * s); c.lineTo(p.x + 8 * s, p.y); c.lineTo(p.x, p.y + 10 * s); c.lineTo(p.x - 8 * s, p.y); c.closePath(); c.stroke(); this.text(`${C_ICON[ct.type]} ${(tp.distanceTo(G.focusPos()) / 1000).toFixed(1)}km`, p.x, p.y - 14 * s, AMB, 11, 'center'); } }
     if (AirWing.strikeMark && this.proj(AirWing.strikeMark.pos, p)) { const k = 10 + Math.sin(G.time * 8) * 3; c.strokeStyle = RED; c.lineWidth = 2; c.beginPath(); c.arc(p.x, p.y, k * s, 0, 6.28); c.moveTo(p.x - 20 * s, p.y); c.lineTo(p.x + 20 * s, p.y); c.moveTo(p.x, p.y - 20 * s); c.lineTo(p.x, p.y + 20 * s); c.stroke(); this.text('AIRSTRIKE', p.x, p.y - 24 * s, RED, 12, 'center'); }
     for (const f of [...AirWing.jets, ...AirWing.helis]) { if (f.dead || f.pos.distanceTo(G.camera.position) > 4000) continue; if (this.proj(_v1.copy(f.pos).add(_v2.set(0, 8, 0)), p)) this.text(`${f.call}`, p.x, p.y, '#3fd1c4', 10, 'center'); }
+    Net.markers(this);
     for (const cv of Structures.carriers) { if (this.proj(_v1.set(cv.x, 70, cv.z), p)) this.text(`⚓ ${cv.name} · ${(G.focusPos().distanceTo(_v2.set(cv.x, 18, cv.z)) / 1000).toFixed(1)}km`, p.x, p.y, '#3fd1c4', 11, 'center'); }
     for (const b of Battles.list) { const q = new V3(b.x, World.ground(b.x, b.z) + 40, b.z); if (this.proj(q, p)) this.text(`⚔ BATTLE ${b.nA || 0} v ${b.nM || 0} · ${(q.distanceTo(G.focusPos()) / 1000).toFixed(1)}km`, p.x, p.y, '#ffb020', 12, 'center'); }
     for (const pt of World.pois) { if (!pt.cap) continue; const q = new V3(pt.x, pt.y + 30, pt.z); if (q.distanceTo(G.camera.position) > 3500) continue; if (!this.proj(q, p)) continue; const o = War.pt(pt.id).owner; this.text('⚑', p.x, p.y, o === 'A' ? '#3fd1c4' : o === 'M' ? RED : '#bbb', 14, 'center'); }
@@ -4287,6 +4297,7 @@ const HUD = {
     const img = MapView.base; if (img) { const px = img.width / WORLD; c.drawImage(img, (fp.x + HALF - range) * px, (fp.z + HALF - range) * px, range * 2 * px, range * 2 * px, -R, -R, R * 2, R * 2); }
     for (const p of World.pois) { const x = (p.x - fp.x) * sc, y = (p.z - fp.z) * sc; if (Math.abs(x) > R || Math.abs(y) > R) continue; const o = War.pt(p.id).owner; c.fillStyle = o === 'A' ? '#3fd1c4' : o === 'M' ? '#ff5a22' : '#bbb'; if (p.cap) c.fillRect(x - 4, y - 4, 8, 8); else c.fillRect(x - 2, y - 2, 4, 4); }
     for (const e of Ents.values()) { if (e.dead || !e.pos || e === G.player) continue; const cat = entCat(e); if (cat !== 'unit' && cat !== 'heli' && cat !== 'farp' && cat !== 'jet') continue; if (e.faction === 'M' && !(e.spotted > G.time) && e.pos.distanceTo(fp) > 600) continue; const x = (e.pos.x - fp.x) * sc, y = (e.pos.z - fp.z) * sc; c.fillStyle = cat === 'farp' ? '#ffd21f' : e.faction === 'A' ? '#3fd1c4' : '#ff4a3a'; c.fillRect(x - 1.5, y - 1.5, 3, 3); }
+    Net.miniMap(c, fp, sc, R);
     for (const cv of Structures.carriers) { const x = (cv.x - fp.x) * sc, y = (cv.z - fp.z) * sc; if (Math.abs(x) < R && Math.abs(y) < R) { c.fillStyle = '#3fd1c4'; c.fillRect(x - 2, y - 9, 4, 18); } }
     for (const ct of G.state.contracts) if (ct.accepted) { const x = (ct.x - fp.x) * sc, y = (ct.z - fp.z) * sc, l = Math.hypot(x, y), k = l > R - 8 ? (R - 8) / l : 1; c.fillStyle = AMB; c.font = `${12 * s}px monospace`; c.textAlign = 'center'; c.fillText(C_ICON[ct.type], x * k, y * k + 4); }
     c.restore();
@@ -4354,6 +4365,7 @@ const MapView = {
     for (const f of G.state.farps) if (f.alive) { const [x, y] = this.toScreen(f.x, f.z); c.fillStyle = '#ffd21f'; c.beginPath(); c.moveTo(x, y - 8); c.lineTo(x + 7, y + 6); c.lineTo(x - 7, y + 6); c.closePath(); c.fill(); if (f.modules.comms) { c.strokeStyle = 'rgba(255,210,31,0.3)'; c.beginPath(); c.arc(x, y, 1500 * sc, 0, 6.28); c.stroke(); } }
     for (const cv of Structures.carriers) { const [x, y] = this.toScreen(cv.x, cv.z); c.fillStyle = '#3fd1c4'; c.fillRect(x - 3, y - 10, 6, 20); c.font = 'bold 12px sans-serif'; c.fillText(`⚓ ${cv.name}`, x + 8, y + 4); }
     for (const j of [...AirWing.jets, ...AirWing.helis]) { const [x, y] = this.toScreen(j.pos.x, j.pos.z); c.fillStyle = '#b8fff6'; c.font = '13px sans-serif'; c.fillText('✈', x - 6, y + 5); }
+    Net.bigMap(this, c);
     for (const j of [...EnemyAir.jets, ...EnemyAir.helis]) { if (j.dead) continue; const [x, y] = this.toScreen(j.pos.x, j.pos.z); c.fillStyle = '#ff5a4a'; c.font = '13px sans-serif'; c.fillText('✈', x - 6, y + 5); }
     for (const b of Battles.list) { const [x, y] = this.toScreen(b.x, b.z); c.strokeStyle = '#ffb020'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 10 + Math.sin(G.time * 5) * 2, 0, 6.28); c.stroke(); c.fillStyle = '#ffb020'; c.font = 'bold 12px sans-serif'; c.fillText(`⚔ ${b.nA || 0} v ${b.nM || 0}`, x + 12, y - 8); }
     for (const g of G.state.war.groups) { if (!this.visibleGroup(g)) continue; const [x, y] = this.toScreen(g.x, g.z); c.fillStyle = g.fac === 'A' ? (g.player ? '#b8fff6' : '#3fd1c4') : '#ff4a3a'; const sym = { convoy: '▭', boat: '◒', heli: '✈', squad: '●' }[g.kind]; c.font = '14px sans-serif'; c.fillText(sym, x, y + 5); if (g.path && g.pi < g.path.length) { c.strokeStyle = g.fac === 'A' ? 'rgba(63,209,196,0.35)' : 'rgba(255,74,58,0.35)'; c.beginPath(); c.moveTo(x, y); for (let i = g.pi; i < g.path.length; i++) { const [px, py] = this.toScreen(g.path[i][0], g.path[i][1]); c.lineTo(px, py); } c.stroke(); } }
@@ -4823,6 +4835,7 @@ const Para = {
   },
   finish(q) {
     this.queue = null; const n = q.landed.length;
+    if (Net.role === 'guest') { toast(n ? `Paratroopers down: ${n} — they join the fight` : 'Stick lost', n ? 'good' : 'warn'); return; }
     if (n) {
       const c = q.landed.reduce((a, p) => a.add(p), new V3()).multiplyScalar(1 / n);
       const target = Troops.nearestEnemyPoint(c);
@@ -4831,6 +4844,315 @@ const Para = {
       Contracts.notify('inserted', { x: c.x, z: c.z, n }); War.lodT = 0;
       toast(`Paratroopers on the ground: ${n}${q.wet ? ` · ${q.wet} landed in the sea` : ''} — orders: ${g.order.toUpperCase()}${target ? ' ' + target.name : ''}`, 'good'); Sfx.radio();
     } else toast(q.wet ? 'The whole stick landed in the sea — drop over land!' : 'Stick lost', 'warn');
+  }
+};
+
+// §NET — 2-player CO-OP. Host runs the war; the wingman (guest) flies in the same world and sees a mirror of it.
+// Transport: WebRTC data channel via PeerJS (room codes), or BroadcastChannel for two tabs on one computer (?net=local).
+const _nq = new THREE.Quaternion(), _nv = new V3();
+const r1 = x => Math.round(x * 10) / 10, r2 = x => Math.round(x * 100) / 100, r3 = x => Math.round(x * 1000) / 1000;
+const Net = {
+  role: null, open: false, tx: null, peer: null, code: null, remote: null, hostPx: null, proxies: new Map(),
+  applying: 0, inProj: 0, fxQ: [], dmgQ: new Map(), deaths: [], poseT: 0, snapT: 0, worldT: 0, lastRx: 0, status: '', partnerName: 'WINGMAN',
+  qs: new URLSearchParams(location.search),
+  init() {
+    const self = this;
+    // forward visual effects that happen near the other player
+    const fx0 = { explosion: FX.explosion, tracer: FX.tracer, impact: FX.impact };
+    FX.explosion = function (pos, s, o) { const r = fx0.explosion.call(FX, pos, s, o); if (self.fwdOK(pos)) self.fxQ.push(['e', r1(pos.x), r1(pos.y), r1(pos.z), s, (o && o.column) || 0, o && o.debris != null ? o.debris : -1]); return r; };
+    FX.tracer = function (a, b, col, w) { const r = fx0.tracer.call(FX, a, b, col, w); if (!self.inProj && self.fxQ.length < 140 && self.fwdOK(a)) self.fxQ.push(['t', r1(a.x), r1(a.y), r1(a.z), r1(b.x), r1(b.y), r1(b.z), col ? col.map(r2) : 0, w]); return r; };
+    if (FX.impact) FX.impact = function (at, wet) { const r = fx0.impact.call(FX, at, wet); if (self.fxQ.length < 160 && self.fwdOK(at)) self.fxQ.push(['i', r1(at.x), r1(at.y), r1(at.z), wet ? 1 : 0]); return r; };
+    this.fx0 = fx0;
+    const sp0 = Proj.spawn, up0 = Proj.update;
+    Proj.spawn = function (o) {
+      const p = sp0.call(Proj, o);
+      if (p && self.fwdOK(o.pos) && (o.kind !== 'bullet')) {
+        const v = _nv.copy(o.dir).multiplyScalar(o.speed);
+        self.fxQ.push(['p', o.kind, r1(o.pos.x), r1(o.pos.y), r1(o.pos.z), r1(v.x), r1(v.y), r1(v.z), o.grav ?? 0, o.turn || 0, o.accel || 0, o.life || 8, o.scale || 1, o.smoke ? 1 : 0, o.noMesh ? 1 : 0, o.tracer || 0, self.tref(o.target), o.owner?.faction || o.faction || 'N']);
+      }
+      return p;
+    };
+    Proj.update = function (dt) { self.inProj++; try { return up0.call(Proj, dt); } finally { self.inProj--; } };
+    const df0 = Weapons.dropFlares;
+    Weapons.dropFlares = function (h) {
+      const r = df0.call(Weapons, h);
+      if (self.role === 'guest' && h === G.player && !self.applying) self.send({ t: 'flare' });
+      else if (self.fwdOK(h.pos) && h !== self.remote) self.fxQ.push(['f', r1(h.pos.x), r1(h.pos.y), r1(h.pos.z)]);
+      return r;
+    };
+    // deaths + kill credit (host)
+    const k0 = killEnt;
+    killEnt = function (e, from) { const was = e.dead; k0(e, from); if (!was && e.dead) self.died(e, from); };
+    const ex0 = Heli.prototype.explode;
+    Heli.prototype.explode = function (from) { const was = this.dead; ex0.call(this, from); if (!was && this.dead && this !== G.player) self.died(this, from); };
+    const jh0 = AirWing.jetHit;
+    AirWing.jetHit = function (j, amt, from) { const was = j.dead; jh0.call(AirWing, j, amt, from); if (!was && j.dead) self.died(j, from); };
+    const end0 = G.endGame;
+    G.endGame = function (win) { if (self.role === 'host') self.send({ t: 'end', win }); return end0.call(G, win); };
+    const sv0 = SaveSystem.save;
+    SaveSystem.save = function (...a) { if (self.role === 'guest') { if (a[0]) toast('Co-op wingman games are not saved', 'warn'); return; } return sv0.apply(SaveSystem, a); };
+    this.ui();
+  },
+  // ---------------------------------------------------------------- lobby
+  ui() {
+    const $ = id => document.getElementById(id), msg = t => { const m = $('coopMsg'); if (m) m.textContent = t; };
+    const code = (this.qs.get('join') || '').toUpperCase(); if (code && $('coopCode')) $('coopCode').value = code;
+    if ($('bHost')) $('bHost').onclick = async () => { Sfx.resume(); const s = parseInt($('seedIn').value, 10) || 1; await G.start(s, null); this.host(); };
+    if ($('bJoin')) $('bJoin').onclick = () => { Sfx.resume(); const c = ($('coopCode').value || '').trim().toUpperCase(); if (c.length < 4) { msg('Type the room code your friend sees on their screen'); return; } this.join(c, msg); };
+    if ($('bPHost')) $('bPHost').onclick = () => { if (this.role) { toast(this.role === 'host' ? `Already hosting — room ${this.code}` : 'You are a wingman in someone else\'s game', 'warn'); return; } this.host(); G.pause(false); };
+  },
+  newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; },
+  peerId(code) { return 'rotorwash-coop-v1-' + code.toLowerCase(); },
+  peerOpts() { const h = this.qs.get('peerhost'); return h ? { host: h, port: +(this.qs.get('peerport') || 9000), path: '/', secure: false, debug: 1 } : { debug: 1 }; },
+  async lib() {
+    if (window.Peer) return window.Peer;
+    const urls = [this.qs.get('peerlib'), 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'].filter(Boolean);
+    for (const u of urls) {
+      try { await new Promise((res, rej) => { const s = document.createElement('script'); s.src = u; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); if (window.Peer) return window.Peer; } catch (e) { console.warn('peerjs load failed', u); }
+    }
+    throw new Error('Could not load the multiplayer library (check your internet connection)');
+  },
+  local() { return this.qs.get('net') === 'local'; },
+  async host() {
+    this.role = 'host'; this.code = this.qs.get('room') || this.newCode(); this.status = 'Opening room…';
+    if (this.local()) { this.bindLocal(); this.status = `Room ${this.code} — waiting for wingman`; toast(`CO-OP ROOM ${this.code} — tell your friend to JOIN with this code`, 'good'); return; }
+    try {
+      const Peer = await this.lib();
+      this.peer = new Peer(this.peerId(this.code), this.peerOpts());
+      this.peer.on('open', () => { this.status = `Room ${this.code} — waiting for wingman`; toast(`CO-OP ROOM ${this.code} — tell your friend to JOIN with this code`, 'good'); });
+      this.peer.on('connection', c => { if (this.open) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 500); }); return; } this.bindPeer(c); });
+      this.peer.on('error', e => { console.warn(e); if (e.type === 'unavailable-id') { this.peer.destroy(); this.code = this.newCode(); this.host(); return; } if (!this.open) this.status = `Room ${this.code} — ${e.type || 'network error'}`; });
+      this.peer.on('disconnected', () => { try { this.peer.reconnect(); } catch (e) { } });
+    } catch (e) { this.status = ''; this.role = null; toast(e.message, 'bad'); }
+  },
+  async join(code, msg) {
+    this.role = 'joining'; this.code = code; msg(`Connecting to room ${code}…`);
+    this.onHello = async m => {
+      msg(`Joined! Loading the host's world (seed ${m.seed})…`);
+      await G.start(m.seed, null); this.role = 'guest'; this.becomeGuest(m);
+    };
+    this.onFail = t => { msg(t); this.role = null; };
+    if (this.local()) { this.bindLocal(); const ping = () => { if (this.role === 'joining') { this.send({ t: 'join' }); setTimeout(ping, 700); } }; ping(); return; }
+    try {
+      const Peer = await this.lib();
+      this.peer = new Peer(undefined, this.peerOpts());
+      const to = setTimeout(() => { if (this.role === 'joining') this.onFail(`No answer from room ${code}. Check the code and that the host is in the game.`); }, 20000);
+      this.peer.on('open', () => { const c = this.peer.connect(this.peerId(code), { serialization: 'json', reliable: true }); this.bindPeer(c); c.on('open', () => { msg('Connected — asking to join…'); this.send({ t: 'join' }); }); });
+      this.peer.on('error', e => { console.warn(e); if (this.role === 'joining') { clearTimeout(to); this.onFail(e.type === 'peer-unavailable' ? `Room ${code} not found — check the code` : `Network error: ${e.type || e}`); } });
+    } catch (e) { this.onFail(e.message); }
+  },
+  bindPeer(c) {
+    this.conn = c; this.tx = { send: o => { try { if (c.open) c.send(o); } catch (e) { } }, close: () => c.close() };
+    c.on('data', d => this.recv(d)); c.on('close', () => this.lost()); c.on('error', e => console.warn(e));
+  },
+  bindLocal() {
+    const bc = new BroadcastChannel('rw-coop-' + this.code), me = Math.random();
+    bc.onmessage = ev => { const d = ev.data; if (d.from === me) return; if (this.peerTag && d.from !== this.peerTag) return; if (!this.peerTag && this.role === 'host' && d.m.t !== 'join') return; if (!this.peerTag) this.peerTag = d.from; this.recv(d.m); };
+    this.tx = { send: m => bc.postMessage({ from: me, m }), close: () => bc.close() };
+  },
+  send(o) { if (this.tx) this.tx.send(o); },
+  lost() {
+    if (!this.open) return; this.open = false;
+    if (this.role === 'host') { toast('Your wingman left the game', 'warn'); this.dropRemote(); this.peerTag = null; this.conn = null; this.status = `Room ${this.code} — waiting for wingman`; return; }
+    if (this.role === 'guest') {
+      toast('Host disconnected — continuing solo in this world', 'bad'); this.role = null; this.status = '';
+      for (const e of this.proxies.values()) this.dropProxy(e, false); this.proxies.clear(); if (this.hostPx) { this.hostPx.remove(); this.hostPx = null; }
+      AirWing.init(); EnemyAir.init();
+    }
+  },
+  // ---------------------------------------------------------------- messages
+  recv(m) {
+    this.lastRx = performance.now();
+    switch (m.t) {
+      case 'join': if (this.role === 'host' && !this.open) { this.open = true; this.status = `Room ${this.code} — wingman connected`; this.send({ t: 'hello', seed: World.seed, dn: DayNight.t, ws: Weather.state }); toast('WINGMAN JOINED — co-op is live!', 'good'); Sfx.radio(); this.worldT = 0; } break;
+      case 'hello': if (this.role === 'joining' && this.onHello) { this.open = true; this.onHello(m); } break;
+      case 'full': if (this.onFail) this.onFail('That room already has a wingman (2 players max)'); break;
+      case 'p': if (this.role === 'host') this.remotePose(m); break;
+      case 'h': if (this.role === 'guest') this.hostPose(m); break;
+      case 's': if (this.role === 'guest') this.applySnap(m); break;
+      case 'w': if (this.role === 'guest') this.applyWorld(m); break;
+      case 'fx': this.applyFx(m.l); break;
+      case 'd': if (this.role === 'host') for (const [id, amt, kind] of m.l) { const e = Ents.get(id); if (e && !e.dead && this.remote) damageEnt(e, amt, this.remote, kind); } break;
+      case 'hit': if (this.role === 'guest' && G.player && !G.foot && !G.player.dead) G.player.damage(m.a, null, m.k); else if (this.role === 'guest' && G.foot) G.footDamage(m.a); break;
+      case 'kc': if (this.role === 'guest') { G.killMark = G.time; G.killCount = (G.killCount || 0) + 1; G.state.stats.kills++; G.killFeed.push({ text: `${m.n} DESTROYED — by you`, t: G.time }); } break;
+      case 'flare': if (this.role === 'host' && this.remote && !this.remote.dead) { this.remote.flares = 99; this.applying++; try { Weapons.dropFlares(this.remote); } finally { this.applying--; } } break;
+      case 'para': if (this.role === 'host' && this.remote && !this.remote.dead) { this.remote.groundH = surfaceAt(this.remote.pos.x, this.remote.pos.z); Para.jump(this.remote); } break;
+      case 'strike': if (this.role === 'host') { AirWing.callStrike(new V3(m.x, m.y, m.z)); toast('Wingman called an airstrike', ''); } break;
+      case 'end': if (this.role === 'guest') G.endGame(m.win); break;
+      case 'chat': toast(`${this.role === 'host' ? 'WINGMAN' : 'HOST'}: ${String(m.s).slice(0, 80)}`, ''); break;
+    }
+  },
+  tref(t) { if (!t || t.decoy) return 0; if (this.role === 'host') return t === this.remote ? 'Y' : t.id || 0; if (this.role === 'guest') return t.netId || 0; return 0; },
+  tget(r) { if (!r) return null; if (r === 'Y') return this.role === 'guest' ? G.player : null; return this.role === 'host' ? Ents.get(r) || null : this.proxies.get(r) || null; },
+  partnerPos() { return this.role === 'host' ? (this.remote && this.remoteLive ? this.remote.pos : this.lastRemote) : this.role === 'guest' ? (this.hostPx ? this.hostPx.pos : null) : null; },
+  fwdOK(pos) { if (!this.open || this.applying || !pos) return false; const pp = this.partnerPos(); return !!pp && Math.abs(pp.x - pos.x) < 3500 && Math.abs(pp.z - pos.z) < 3500; },
+  applyFx(l) {
+    this.applying++;
+    try {
+      for (const a of l) {
+        if (a[0] === 'e') this.fx0.explosion.call(FX, _nv.set(a[1], a[2], a[3]), a[4], { column: a[5], ...(a[6] >= 0 ? { debris: a[6] } : {}) });
+        else if (a[0] === 't') this.fx0.tracer.call(FX, new V3(a[1], a[2], a[3]), new V3(a[4], a[5], a[6]), a[7] || [1, 0.8, 0.4], a[8]);
+        else if (a[0] === 'i' && this.fx0.impact) this.fx0.impact.call(FX, new V3(a[1], a[2], a[3]), !!a[4]);
+        else if (a[0] === 'f') { for (let i = 0; i < 4; i++) Proj.flares.push({ pos: new V3(a[1] + rnd(-1, 1), a[2] - 1, a[3] + rnd(-1, 1)), vel: new V3(rnd(-12, 12), rnd(-6, 4), rnd(-12, 12)), life: 3.5 }); }
+        else if (a[0] === 'p') {
+          const v = _nv.set(a[5], a[6], a[7]), sp = v.length() || 1;
+          const p = Proj.spawn({ kind: a[1], pos: new V3(a[2], a[3], a[4]), dir: v.clone().multiplyScalar(1 / sp), speed: sp, grav: a[8], turn: a[9], accel: a[10], life: a[11], scale: a[12], smoke: !!a[13], noMesh: !!a[14], tracer: a[15] || null, target: this.tget(a[16]), faction: a[17], dmg: 0, splash: 0 });
+          if (p) { p.ghost = true; p.owner = null; }
+        }
+      }
+    } finally { this.applying--; }
+  },
+  died(e, from) {
+    if (this.role !== 'host' || !this.open || e.cat === 'struct') return;
+    this.deaths.push(e.id);
+    if (from && from === this.remote) this.send({ t: 'kc', n: e.call || (e instanceof Heli ? e.def.name : (e.kind || 'target').toUpperCase()) });
+  },
+  // ---------------------------------------------------------------- poses
+  pose(t) {
+    const h = G.player, f = G.foot;
+    if (f) return { t, foot: 1, x: r1(f.pos.x), y: r1(f.pos.y), z: r1(f.pos.z) };
+    if (!h) return { t, dead: 1 };
+    return { t, ty: h.type, x: r2(h.pos.x), y: r2(h.pos.y), z: r2(h.pos.z), q: [r3(h.q.x), r3(h.q.y), r3(h.q.z), r3(h.q.w)], v: [r1(h.vel.x), r1(h.vel.y), r1(h.vel.z)], rpm: r2(h.rpm), nac: Math.round(h.nac), thr: r2(h.thr || 0), ab: h.ab ? 1 : 0, b: h.boosting ? 1 : 0, hp: Math.round(h.hp / h.maxHp * 100), dead: h.dead ? 1 : 0, ld: h.landed ? 1 : 0 };
+  },
+  mkPx(type) { const h = new Heli(type, 'player', new V3(0, -500, 0)); h.cat = 'heli'; h.radius = h.def.rad * 0.6; h.flares = 99; h.netRemote = true; h.tp = new V3(); h.tq = new THREE.Quaternion(); h.tv = new V3(); G.scene.add(h.mesh); markHot(h.mesh); return h; },
+  setPx(h, m) {
+    h.tp.set(m.x, m.y, m.z); h.tv.set(m.v[0], m.v[1], m.v[2]); h.tq.set(m.q[0], m.q[1], m.q[2], m.q[3]);
+    if (!h.seen) { h.pos.copy(h.tp); h.q.copy(h.tq); h.seen = true; }
+    h.rpm = m.rpm; h.nac = m.nac; h.thr = m.thr; h.ab = !!m.ab; h.boosting = !!m.b; h.hpPct = m.hp; h.landed = !!m.ld;
+  },
+  remotePose(m) {
+    if (m.foot || m.dead) { if (this.remote && this.remoteLive) { Ents.delete(this.remote.id); this.remote.mesh.visible = false; this.remoteLive = false; } if (m.foot) this.lastRemote = new V3(m.x, m.y, m.z); this.remoteFoot = !!m.foot; return; }
+    if (this.remote && this.remote.type !== m.ty) { this.dropRemote(); }
+    if (!this.remote) { this.remote = this.mkPx(m.ty); this.remote.call = this.partnerName; }
+    this.setPx(this.remote, m); this.lastRemote = this.remote.tp;
+    if (!this.remoteLive) { this.remote.dead = false; addEnt(this.remote); this.remote.mesh.visible = true; this.remoteLive = true; this.remote.seen = false; this.setPx(this.remote, m); }
+    this.remoteFoot = false;
+  },
+  dropRemote() { if (this.remote) { this.remote.remove(); Ents.delete(this.remote.id); this.remote = null; } this.remoteLive = false; },
+  hostPose(m) {
+    if (m.foot || m.dead) { if (this.hostPx) this.hostPx.mesh.visible = false; this.hostFoot = m.foot ? new V3(m.x, m.y, m.z) : null; return; }
+    this.hostFoot = null;
+    if (this.hostPx && this.hostPx.type !== m.ty) { this.hostPx.remove(); this.hostPx = null; }
+    if (!this.hostPx) { this.hostPx = this.mkPx(m.ty); this.hostPx.call = 'HOST'; }
+    this.hostPx.mesh.visible = true; this.setPx(this.hostPx, m);
+  },
+  // ---------------------------------------------------------------- host → guest world mirror
+  snapshot() {
+    const rp = this.remote && this.remoteLive ? this.remote.pos : this.lastRemote; if (!rp) return null;
+    const out = [], R1 = 4500 * 4500, R2 = 9000 * 9000;
+    for (const e of Ents.values()) {
+      if (e.dead || !e.pos || e === this.remote || e === G.player) continue;
+      const dx = e.pos.x - rp.x, dz = e.pos.z - rp.z, d2 = dx * dx + dz * dz;
+      if (e.cat === 'unit') { if (d2 > R1) continue; out.push([e.id, 0, e.kind, e.faction, r1(e.pos.x), r1(e.pos.y), r1(e.pos.z), r2(e.yaw || 0), r2(e.hp / e.maxHp), e.turret ? r2(e.turret.rotation.y) : 0]); }
+      else if (e instanceof Heli) { if (d2 > R2) continue; out.push([e.id, 1, e.type, e.faction, r1(e.pos.x), r1(e.pos.y), r1(e.pos.z), r3(e.q.x), r3(e.q.y), r3(e.q.z), r3(e.q.w), r2(e.hp / e.maxHp), r2(e.rpm), Math.round(e.nac || 90), e.call || 0]); }
+      else if (e.cat === 'jet' && e.mesh) { if (d2 > R2) continue; const q = e.mesh.quaternion; out.push([e.id, 2, 0, e.faction, r1(e.pos.x), r1(e.pos.y), r1(e.pos.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w), r2(e.hp / e.maxHp), 0, 0, e.call || 0]); }
+    }
+    const thr = [];
+    for (const p of Proj.pool) if (p.active && p.target === this.remote && (p.kind === 'missile' || p.kind === 'sam')) thr.push(1);
+    const s = { t: 's', e: out, k: this.deaths, th: thr.length }; this.deaths = []; return s;
+  },
+  worldMsg() {
+    const W = G.state.war;
+    return { t: 'w', o: W.points.map(s => [s.owner, Math.round(s.garrison), r2(s.cap), s.capBy || 0]), b: Battles.list.map(b => [Math.round(b.x), Math.round(b.z), b.name, b.nA || 0, b.nM || 0]), dn: r3(DayNight.t), ws: Weather.state, sc: AirWing.strikeCd > 0 ? Math.ceil(AirWing.strikeCd) : 0 };
+  },
+  becomeGuest(m) {
+    for (const e of [...Ents.values()]) if (e.cat === 'unit' || e.cat === 'jet' || (e instanceof Heli && e !== G.player)) { if (e instanceof Heli) e.remove(); else if (e.mesh && e.mesh.parent) e.mesh.parent.remove(e.mesh); Ents.delete(e.id); e.dead = true; }
+    for (const j of AirWing.jets) if (j.mesh && j.mesh.parent) j.mesh.parent.remove(j.mesh);
+    for (const j of EnemyAir.jets) if (j.mesh && j.mesh.parent) j.mesh.parent.remove(j.mesh);
+    G.aiHelis = []; AirWing.helis = []; AirWing.jets = []; AirWing.aa = []; EnemyAir.helis = []; EnemyAir.jets = []; Battles.list = [];
+    G.state.war.groups = []; for (const s of G.state.war.points) s.spawned = false; G.state.contracts = [];
+    if (m.dn != null) DayNight.t = m.dn; if (m.ws && Weather.set) Weather.set(m.ws);
+    const h = G.player; if (h) { h.pos.x += 14; h.prevPos.copy(h.pos); }
+    this.status = `Wingman in room ${this.code}`;
+    toast(`CO-OP — you are the WINGMAN in room ${this.code}. Fight the host's war together!`, 'good'); Sfx.radio();
+  },
+  makeProxy(a) {
+    let e; const pos = new V3(a[4], a[5], a[6]);
+    if (a[1] === 0) { e = Units.spawn(a[2], a[3], pos, { yaw: a[7] }); e.ty = a[7]; }
+    else if (a[1] === 1) { e = new Heli(a[2], a[3], pos); e.cat = 'heli'; e.radius = e.def.rad * 0.7; addEnt(e); G.scene.add(e.mesh); markHot(e.mesh); e.tq = new THREE.Quaternion(a[7], a[8], a[9], a[10]); e.q.copy(e.tq); }
+    else { const mesh = buildJetModel(a[3]); G.scene.add(mesh); markHot(mesh); e = addEnt({ cat: 'jet', faction: a[3], bandit: a[3] === 'M', pos, vel: new V3(), hp: 300, maxHp: 300, radius: 6.5, mesh, flares: 0 }); e.tq = new THREE.Quaternion(a[7], a[8], a[9], a[10]); mesh.quaternion.copy(e.tq); mesh.position.copy(pos); }
+    e.netProxy = true; e.netId = a[0]; e.pk = a[1] + ':' + a[2] + ':' + a[3]; e.tp = pos.clone(); e.tv = new V3(); e.tT = performance.now(); e.hot = false;
+    this.proxies.set(a[0], e); return e;
+  },
+  dropProxy(e, died) {
+    this.proxies.delete(e.netId); Ents.delete(e.id); e.dead = true;
+    if (died && e.cat === 'unit') { if (e.def.kind === 'inf') { e.mesh.rotation.x = -Math.PI / 2; e.mesh.position.y += 0.3; setTimeout(() => e.mesh.parent && e.mesh.parent.remove(e.mesh), 8000); } else makeWreck(e); return; }
+    if (e instanceof Heli) e.remove(); else if (e.mesh && e.mesh.parent) e.mesh.parent.remove(e.mesh);
+  },
+  applySnap(m) {
+    const now = performance.now(), seen = new Set();
+    for (const id of m.k || []) { const e = this.proxies.get(id); if (e) this.dropProxy(e, true); }
+    for (const a of m.e) {
+      let e = this.proxies.get(a[0]); seen.add(a[0]);
+      if (e && e.pk !== a[1] + ':' + a[2] + ':' + a[3]) { this.dropProxy(e, false); e = null; }
+      if (!e) e = this.makeProxy(a);
+      const np = _nv.set(a[4], a[5], a[6]), dts = Math.max(0.05, (now - e.tT) / 1000);
+      if (e.tT && dts < 1) e.tv.copy(np).sub(e.tp).multiplyScalar(1 / dts).clampLength(0, 400); else e.tv.set(0, 0, 0);
+      if (np.distanceTo(e.pos) > 300) e.pos.copy(np);
+      e.tp.copy(np); e.tT = now;
+      if (a[1] === 0) { e.ty = a[7]; e.hp = a[8] * e.maxHp; e.tt = a[9]; }
+      else { e.tq.set(a[7], a[8], a[9], a[10]); e.hp = a[11] * e.maxHp; if (a[1] === 1) { e.rpm = a[12]; e.nac = a[13]; } if (a[14]) e.call = a[14]; }
+    }
+    for (const [id, e] of this.proxies) if (!seen.has(id)) this.dropProxy(e, false);
+    this.hostThreats = m.th || 0;
+  },
+  applyWorld(m) {
+    if (!G.state) return; const W = G.state.war; let flags = false;
+    m.o.forEach((o, i) => { const s = W.points[i]; if (!s) return; if (s.owner !== o[0]) { const p = World.pois[i]; if (s.owner && G.time > 3) { toast(`${p.name} captured by ${o[0] === 'A' ? 'COASTAL ACCORD' : 'IRON MERIDIAN'}`, o[0] === 'A' ? '' : 'warn'); } s.owner = o[0]; flags = true; } s.garrison = o[1]; s.cap = o[2]; s.capBy = o[3] || null; });
+    if (flags) Structures.refreshFlags();
+    Battles.list = m.b.map(b => ({ x: b[0], z: b[1], name: b[2], nA: b[3], nM: b[4], units: [], t0: G.time }));
+    if (Math.abs(DayNight.t - m.dn) > 0.01) DayNight.t = m.dn;
+    if (m.ws && Weather.state !== m.ws && Weather.set) Weather.set(m.ws);
+    AirWing.strikeCd = m.sc || 0;
+  },
+  // ---------------------------------------------------------------- per-frame
+  update(dt) {
+    if (!this.open) return;
+    const now = performance.now();
+    if (this.lastRx && now - this.lastRx > 9000) { this.lost(); return; }
+    const k = 1 - Math.exp(-dt * 10);
+    const pxStep = h => { if (!h || !h.seen) return; h.tp.addScaledVector(h.tv, dt); h.pos.lerp(h.tp, k); if (h.pos.distanceTo(h.tp) > 200) h.pos.copy(h.tp); h.vel.copy(h.tv); h.q.slerp(h.tq, k); h.prevPos.copy(h.pos); h.prevQ.copy(h.q); h.groundH = surfaceAt(h.pos.x, h.pos.z); _nv.set(0, 0, -1).applyQuaternion(h.q); h.yaw = Math.atan2(-_nv.x, -_nv.z); h.updateVisual(1, dt); if (h.def.jet && h.model.glow) h.model.glow.material.opacity = 0.25 + (h.thr || 0.5) * 0.7; };
+    if (this.role === 'host') {
+      if (this.remoteLive) pxStep(this.remote);
+      this.poseT -= dt; if (this.poseT <= 0) { this.poseT = 0.05; this.send(this.pose('h')); this.flushFx(); }
+      this.snapT -= dt; if (this.snapT <= 0) { this.snapT = 0.1; const s = this.snapshot(); if (s) this.send(s); }
+      this.worldT -= dt; if (this.worldT <= 0) { this.worldT = 1; this.send(this.worldMsg()); }
+    } else if (this.role === 'guest') {
+      pxStep(this.hostPx);
+      for (const e of this.proxies.values()) {
+        e.tp.addScaledVector(e.tv, dt); e.pos.lerp(e.tp, k); e.vel.copy(e.tv);
+        if (e.cat === 'unit') { e.mesh.position.copy(e.pos); let d = e.ty - e.mesh.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); e.mesh.rotation.y += d * k; e.yaw = e.mesh.rotation.y; if (e.turret && e.tt != null) e.turret.rotation.y = e.tt; }
+        else if (e instanceof Heli) { e.q.slerp(e.tq, k); e.prevPos.copy(e.pos); e.prevQ.copy(e.q); _nv.set(0, 0, -1).applyQuaternion(e.q); e.yaw = Math.atan2(-_nv.x, -_nv.z); e.updateVisual(1, dt); }
+        else { e.mesh.position.copy(e.pos); e.mesh.quaternion.slerp(e.tq, k); }
+      }
+      this.poseT -= dt; if (this.poseT <= 0) { this.poseT = 0.05; this.send(this.pose('p')); this.flushFx(); if (this.dmgQ.size) { this.send({ t: 'd', l: [...this.dmgQ.entries()].map(([id, v]) => [id, r1(v[0]), v[1]]) }); this.dmgQ.clear(); } }
+    }
+  },
+  flushFx() { if (this.fxQ.length) { this.send({ t: 'fx', l: this.fxQ }); this.fxQ = []; } },
+  dmg(e, amt, kind) { const q = this.dmgQ.get(e.netId); if (q) q[0] += amt; else this.dmgQ.set(e.netId, [amt, kind]); e.hp = Math.max(1, e.hp - amt); },
+  // ---------------------------------------------------------------- HUD bits
+  partner() { return this.role === 'host' ? (this.remoteLive ? this.remote : null) : this.role === 'guest' ? (this.hostPx && this.hostPx.mesh.visible ? this.hostPx : null) : null; },
+  partnerFoot() { return this.role === 'host' ? (this.remoteFoot ? this.lastRemote : null) : this.hostFoot; },
+  markers(hud) {
+    if (!this.role) return;
+    const c = hud.ctx, p = {};
+    if (this.status) hud.text(`CO-OP · ${this.status}`, hud.w / 2, 18 * hud.s, this.open ? '#7dff8a' : '#ffb020', 12, 'center');
+    if (!this.open) return;
+    const px = this.partner(), fp = px ? px.pos : this.partnerFoot();
+    if (!fp) return;
+    const q = _nv.copy(fp).add(_v2.set(0, px ? 9 : 3, 0)), d = fp.distanceTo(G.camera.position);
+    const name = this.role === 'host' ? 'WINGMAN' : 'HOST', lab = `◆ ${name}${px ? '' : ' (on foot)'} · ${d < 1000 ? Math.round(d) + 'm' : (d / 1000).toFixed(1) + 'km'}${px && px.hpPct != null ? ' · ' + px.hpPct + '%' : ''}`;
+    if (hud.proj(q, p) && p.x > 0 && p.x < hud.w && p.y > 0 && p.y < hud.h) { c.strokeStyle = '#7dff8a'; c.lineWidth = 2; c.beginPath(); c.arc(p.x, p.y + 6 * hud.s, 6 * hud.s, 0, 6.28); c.stroke(); hud.text(lab, p.x, p.y - 6 * hud.s, '#7dff8a', 11, 'center'); }
+    else { // edge arrow
+      const v = _v1.copy(fp).sub(G.camera.position).applyQuaternion(_nq.copy(G.camera.quaternion).invert()), a = Math.atan2(v.x, v.y), R = Math.min(hud.w, hud.h) * 0.42;
+      const x = hud.w / 2 + Math.sin(a) * R, y = hud.h / 2 - Math.cos(a) * R; c.fillStyle = '#7dff8a'; c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(0, -10 * hud.s); c.lineTo(7 * hud.s, 6 * hud.s); c.lineTo(-7 * hud.s, 6 * hud.s); c.closePath(); c.fill(); c.restore(); hud.text(lab, x, y + 20 * hud.s, '#7dff8a', 10, 'center');
+    }
+  },
+  miniMap(c, fp, sc, R) { if (!this.open) return; const px = this.partner(), pp = px ? px.pos : this.partnerFoot(); if (!pp) return; const x = (pp.x - fp.x) * sc, y = (pp.z - fp.z) * sc; const l = Math.hypot(x, y), k = l > R - 6 ? (R - 6) / l : 1; c.fillStyle = '#7dff8a'; c.beginPath(); c.arc(x * k, y * k, 4.5, 0, 6.28); c.fill(); c.strokeStyle = '#000'; c.stroke(); },
+  bigMap(mv, c) {
+    if (!this.open) return;
+    if (this.role === 'guest') for (const e of this.proxies.values()) if (e.cat === 'jet' || e instanceof Heli) { const [x, y] = mv.toScreen(e.pos.x, e.pos.z); c.fillStyle = e.faction === 'A' ? '#b8fff6' : '#ff5a4a'; c.font = '13px sans-serif'; c.fillText('✈', x - 6, y + 5); }
+    const px = this.partner(), pp = px ? px.pos : this.partnerFoot(); if (!pp) return; const [x, y] = mv.toScreen(pp.x, pp.z); c.fillStyle = '#7dff8a'; c.beginPath(); c.arc(x, y, 6, 0, 6.28); c.fill(); c.font = 'bold 12px monospace'; c.fillText(this.role === 'host' ? 'WINGMAN' : 'HOST', x + 9, y + 4);
   }
 };
 
@@ -5113,7 +5435,7 @@ const G = {
     if (k.hit('KeyN')) { Cam.sensor = (Cam.sensor + 1) % 3; toast(`SENSOR: ${['NORMAL', 'THERMAL (WHITE-HOT)', 'NIGHT VISION'][Cam.sensor]}`); }
     if (this.foot) return;
     if (!h || h.dead) return;
-    if (k.hit('KeyY')) AirWing.callStrike(Cam.aimPoint);
+    if (k.hit('KeyY')) { if (Net.role === 'guest') { Net.send({ t: 'strike', x: Cam.aimPoint.x, y: Cam.aimPoint.y, z: Cam.aimPoint.z }); toast('Airstrike requested from the host\'s carrier group', 'good'); } else AirWing.callStrike(Cam.aimPoint); }
     if (k.hit('KeyU')) {
       if (!h.def.jet) { this._lastHeli = h.type; const oj = this.state.hangar.owned.jet || (this.state.hangar.owned.jet = { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }); if (oj.lost) { oj.lost = false; oj.save = null; } this.switchHeli('jet', true); Cam.lookYaw = 0; Cam.lookPitch = -0.12; toast('VIPER on the carrier deck — FULL THROTTLE [Shift] to catapult launch', 'good'); }
       else { const back = this._lastHeli && this.state.hangar.owned[this._lastHeli] && !this.state.hangar.owned[this._lastHeli].lost ? this._lastHeli : 'tiltrotor'; const air = !h.landed; const cv = this.nearestCarrier(h.pos); this.switchHeli(back, true); toast(`Now flying: ${HELI_DEFS[back].name}`); if (air) { const p = this.player; p.vel.set(0, 0, 0); p.pos.set(cv.x - 4, 18, cv.z - 40); p.prevPos.copy(p.pos); p.landed = true; toast('Back in the helicopter on the carrier deck'); } }
@@ -5160,11 +5482,12 @@ const G = {
     if (this.foot) this.updateFoot(dt);
     else if (h && !h.dead) {
       for (const k in h.cool) h.cool[k] -= dt;
-      const w = h.def.weapons[h.wIdx]; if (w && (Input.lmb || Input.down('Space') || Input.down('PadA')) && !MapView.open) Weapons.fire(h, w, Cam.aimPoint, 0);
+      const w = h.def.weapons[h.wIdx]; if (w && (Input.lmb || Input.down('Space') || Input.down('PadA')) && !MapView.open && !this.paused && !this.uiOpen()) Weapons.fire(h, w, Cam.aimPoint, 0);
       if (h.model.gunners.length) DoorGunners.update(h, dt);
       Weapons.updateLock(h, dt); h.washK = h.def.jet ? 0 : FX.wash(h, dt) || 0; this.serviceTick(dt);
     } else { World.washU.value.z = 0; Ocean.mat.uniforms.uWash.value.z = 0; }
-    Units.update(dt); War.update(dt); Battles.update(dt); AirWing.update(dt); EnemyAir.update(dt); Para.update(dt); if (h && !h.dead && !this.foot) WeaponViz.update(h, dt); Proj.update(dt); FX.update(dt); Sling.update(dt); Farp.update(dt); Contracts.update(dt); Structures.update(dt);
+    const NG = Net.role === 'guest';
+    if (!NG) { Units.update(dt); War.update(dt); Battles.update(dt); AirWing.update(dt); EnemyAir.update(dt); } Para.update(dt); if (h && !h.dead && !this.foot) WeaponViz.update(h, dt); Proj.update(dt); FX.update(dt); Sling.update(dt); Farp.update(dt); if (!NG) Contracts.update(dt); Structures.update(dt); Net.update(dt);
     Weather.update(dt, this.camera.position); DayNight.update(dt); Ocean.update(this.time, this.camera.position);
     Cam.update(dt, this.foot || h, !this.foot); this.hoverEnt = raycastWorld.ent && !raycastWorld.ent.dead ? raycastWorld.ent : null;
     // passive spotting: targeting cam, proximity
@@ -5197,7 +5520,7 @@ const G = {
     const dt = Math.min(0.1, (t - (this.last || t)) / 1000); this.last = t;
     Input.pollPad();
     if (this.running && !this.paused && !this.uiOpen()) { this.handleKeys(); if (this.running && !this.paused) this.update(dt); }
-    else if (this.running) { if (Input.hit('Escape') || Input.hit('KeyJ') || Input.hit('KeyK') || Input.hit('KeyP')) { for (const id of ['pContracts', 'pHangar']) this.closePanel(id); if (this.paused && (Input.hit('Escape') || Input.hit('KeyP')) && document.getElementById('pPause').classList.contains('on') && !document.getElementById('pSettings').classList.contains('on')) this.pause(false); } }
+    else if (this.running) { if (Net.open && !this.ended) this.update(dt); if (Input.hit('Escape') || Input.hit('KeyJ') || Input.hit('KeyK') || Input.hit('KeyP')) { for (const id of ['pContracts', 'pHangar']) this.closePanel(id); if (this.paused && (Input.hit('Escape') || Input.hit('KeyP')) && document.getElementById('pPause').classList.contains('on') && !document.getElementById('pSettings').classList.contains('on')) this.pause(false); } }
     if (this.scene && (this.running || this.ended)) this.render();
     HUD.draw(dt); MapView.draw(); Sfx.update(dt);
     Input.endFrame();
@@ -5229,7 +5552,8 @@ function boot() {
   $('bEnd').onclick = () => location.reload();
   // title backdrop: render a placeholder scene behind the menu
   document.getElementById('loading').style.display = 'none';
-  window.ROTORWASH = { G, World, War, Ents, Contracts, Econ, Settings, Battles, Weapons, AirWing, EnemyAir, Para, Proj, Structures, dbg: { credits(n = 50000) { G.state.credits += n; }, rep(n = 2000) { Econ.addRep(n); }, god() { G.godMode = !G.godMode; return G.godMode; }, tick() { War.tick(); }, unlockAll() { for (const k in HELI_DEFS) G.state.hangar.owned[k] = G.state.hangar.owned[k] || { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }; } } };
+  window.ROTORWASH = { G, World, War, Ents, Contracts, Econ, Settings, Battles, Weapons, AirWing, EnemyAir, Para, Proj, Structures, Net, dbg: { credits(n = 50000) { G.state.credits += n; }, rep(n = 2000) { Econ.addRep(n); }, god() { G.godMode = !G.godMode; return G.godMode; }, tick() { War.tick(); }, unlockAll() { for (const k in HELI_DEFS) G.state.hangar.owned[k] = G.state.hangar.owned[k] || { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }; } } };
+  Net.init();
   requestAnimationFrame(t => G.frame(t));
   if (new URLSearchParams(location.search).get('autostart')) G.start(parseInt(new URLSearchParams(location.search).get('seed') || '1234', 10), null);
 }
