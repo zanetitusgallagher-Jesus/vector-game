@@ -3727,7 +3727,7 @@ const Contracts = {
   fail(c, why) { if (c.done) return; c.done = true; c.accepted = false; G.state.contracts = G.state.contracts.filter(x => x !== c); toast(`CONTRACT FAILED: ${c.title} — ${why}`, 'bad'); Econ.addRep(-25); if (c.pilotId) { const p = Ents.get(c.pilotId); if (p) delEnt(p); } if (c.cargoId) { const p = Ents.get(c.cargoId); if (p && !p.hooked) delEnt(p); } this.render(); },
   render() {
     const el = document.getElementById('cCards'); if (!el || !G.state) return; el.innerHTML = '';
-    document.getElementById('cInfo').textContent = `REP LEVEL ${Econ.level()} · CREDITS ${G.state.credits.toLocaleString()} · active ${G.state.contracts.filter(c => c.accepted).length}/3`;
+    document.getElementById('cInfo').textContent = `REP LEVEL ${Econ.level()} · CREDITS ${G.state.credits >= 1e11 ? '∞' : G.state.credits.toLocaleString()} · active ${G.state.contracts.filter(c => c.accepted).length}/3`;
     for (const c of G.state.contracts) {
       const d = document.createElement('div'); d.className = 'card'; const mins = Math.floor(c.time / 60), secs = Math.floor(c.time % 60);
       const dist = G.player ? Math.round(dist2(G.focusPos().x, G.focusPos().z, c.x, c.z) / 100) / 10 : 0;
@@ -3757,7 +3757,7 @@ const Hangar = {
     G.openPanel('pHangar'); this.render();
   },
   render() {
-    const S = G.state, H = S.hangar; document.getElementById('hCred').textContent = `${S.credits.toLocaleString()} CR · REP LV ${Econ.level()}`;
+    const S = G.state, H = S.hangar; document.getElementById('hCred').textContent = `${S.credits >= 1e11 ? '∞' : S.credits.toLocaleString()} CR · REP LV ${Econ.level()}`;
     const tabs = document.getElementById('hTabs'); tabs.innerHTML = '';
     for (const [k, n] of [['helis', 'HELICOPTERS'], ['up', 'UPGRADES'], ['farp', 'FARP MODULES'], ['svc', 'SERVICE']]) { const b = document.createElement('button'); b.textContent = n; b.className = this.tab === k ? 'on' : ''; b.onclick = () => { this.tab = k; this.render(); }; tabs.appendChild(b); }
     const body = document.getElementById('hBody'); body.innerHTML = ''; const row = document.createElement('div'); row.className = 'row'; body.appendChild(row);
@@ -3788,7 +3788,7 @@ const SaveSystem = {
     try { localStorage.setItem(this.key, json); if (manual) toast('GAME SAVED'); } catch (e) { toast('Save failed: ' + e.message, 'bad'); }
   },
   has() { return !!localStorage.getItem(this.key); },
-  load() { try { const d = JSON.parse(localStorage.getItem(this.key)); const ow = d.state.hangar && d.state.hangar.owned; if (ow && !ow.tiltrotor) ow.tiltrotor = { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }; if (d.state.contracts) d.state.contracts = d.state.contracts.filter(c => !c.accepted); return d; } catch (e) { return null; } }
+  load() { try { const d = JSON.parse(localStorage.getItem(this.key)); const ow = d.state.hangar && d.state.hangar.owned; if (ow && !ow.tiltrotor) ow.tiltrotor = { up: { armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 } }; if (ow) { ow.tiltrotor.lost = false; d.state.hangar.current = 'tiltrotor'; } if (d.state.contracts) d.state.contracts = d.state.contracts.filter(c => !c.accepted); return d; } catch (e) { return null; } }
 };
 
 
@@ -3971,7 +3971,7 @@ const HUD = {
   drawStatus() {
     const s = this.s, W = this.w, S = G.state; if (!S) return;
     this.text(`${DayNight.clock()} · ${Weather.state.toUpperCase()}`, W - 20, 30 * s, GREEN, 13, 'right');
-    this.text(`${S.credits.toLocaleString()} CR · REP LV ${Econ.level()}`, W - 20, 50 * s, AMB, 14, 'right');
+    this.text(`${S.credits >= 1e11 ? '∞' : S.credits.toLocaleString()} CR · REP LV ${Econ.level()}`, W - 20, 50 * s, AMB, 14, 'right');
     const own = World.pois.filter(p => p.cap), a = own.filter(p => War.pt(p.id).owner === 'A').length, m = own.filter(p => War.pt(p.id).owner === 'M').length;
     this.text(`ACCORD ${a} · MERIDIAN ${m} · NEUTRAL ${own.length - a - m}`, W - 20, 70 * s, GREEN, 12, 'right');
     let y = 96 * s; for (const c of S.contracts) if (c.accepted) { this.text(`${C_ICON[c.type]} ${c.title} ${Math.floor(c.time / 60)}:${String(Math.floor(c.time % 60)).padStart(2, '0')}${c.progress ? ' · ' + c.progress : ''}`, W - 20, y, AMB, 12, 'right'); y += 18 * s; }
@@ -4237,7 +4237,7 @@ const G = {
   },
   newState(seed) {
     const up = () => ({ armor: 0, engine: 0, fuel: 0, flares: 0, weapons: 0 });
-    return { seed, credits: 6000, rep: 0, stats: { kills: 0, contracts: 0, lost: 0 }, hangar: { owned: { scout: { up: up() }, transport: { up: up() }, tiltrotor: { up: up() } }, current: 'scout' }, war: War.newState(), farps: [], contracts: [], depots: {}, bridgesDown: [], spotGroups: {}, farpNext: 0, cNext: 0 };
+    return { seed, credits: 1e12, rep: 0, stats: { kills: 0, contracts: 0, lost: 0 }, hangar: { owned: { scout: { up: up() }, transport: { up: up() }, tiltrotor: { up: up() } }, current: 'tiltrotor' }, war: War.newState(), farps: [], contracts: [], depots: {}, bridgesDown: [], spotGroups: {}, farpNext: 0, cNext: 0 };
   },
   async start(seed, save) {
     document.getElementById('loading').style.display = 'flex'; document.getElementById('loading').textContent = `GENERATING ARCHIPELAGO · SEED ${seed}`;
@@ -4446,6 +4446,7 @@ const G = {
     this.aiHelis = this.aiHelis.filter(a => !a.dead || a === (this.rescue && this.rescue.heli));
   },
   update(dt) {
+    if (this.state) this.state.credits = 1e12; // unlimited money
     this.time += dt; this.timeU.value = this.time;
     const h = this.player;
     this.acc += dt; let n = 0; while (this.acc >= FIX && n++ < 6) { this.step(FIX); this.acc -= FIX; } if (n >= 6) this.acc = 0;
